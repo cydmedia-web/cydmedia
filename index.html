@@ -34,13 +34,13 @@
   </script>
 
   <style>
-    :root {
-      --primary: #0f766e;
-      --primary-dark: #115e59;
-      --primary-light: #14b8a6;
-      --primary-soft: #f0fdfa;
-      --primary-border: #99f6e4;
-    }
+:root {
+  --primary: #000000;
+  --primary-dark: #000000;
+  --primary-light: #334155;
+  --primary-soft: #f1f5f9;
+  --primary-border: #cbd5e1;
+}
 
     body {
       background-color: #f8fafc;
@@ -1869,27 +1869,48 @@
       }
     ];
 
-    function getDefaultUiLabels() {
-      const map = {};
-      UI_LABEL_GROUPS.forEach(g => g.items.forEach(it => { map[it.key] = it.defaultVal; }));
-      return map;
-    }
+function getDefaultUiLabels() {
+  return {
+    headerBadge: 'Điểm Cống Hiến',
+    tabRanking: 'Thông tin chung',
+    tabLogs: 'Nhật ký điểm',
+    tabRules: 'Quy chế',
+    tabScoring: 'Nhập điểm',
+    tabMembers: 'Cập nhật TV',
+    tabAttendance: 'Điểm danh',
+    tabSettings: 'Cài đặt hệ thống',
+    kpiTotal: 'Tổng thành viên',
+    kpiAvg: 'Điểm trung bình (ĐTB)',
+    kpiAbove: 'Vượt điểm trung bình',
+    kpiWarning: 'Nhắc nhở / Cảnh báo',
+    secRankingTitle: 'Bảng xếp hạng điểm cống hiến',
+    secLogsTitle: 'Nhật ký ghi nhận điểm & Điểm danh toàn CLB',
+    secRulesHeroTitle: 'Công thức tính điểm cống hiến cuối năm',
+    secRulesListTitle: 'Nội dung Quy chế & Điều khoản hiện hành',
+    secScoringTitle: 'Ghi nhận Điểm Cống Hiến',
+    secScoringFormTitle: 'Phiếu ghi nhận điểm mới',
+    secMemberAddTitle: '1. Thêm thành viên mới',
+    secMemberStatusTitle: '2. Cập nhật Loại / Trạng thái thành viên',
+    secAttendanceTitle: 'Điểm danh buổi sinh hoạt CLB',
+    secAttendanceHistoryTitle: 'Lịch sử các buổi đã điểm danh'
+  };
+}
 
-    function getDefaultSettings() {
-      return {
-        clubName: 'CLB CYD Media',
-        subtitle: 'Trường Cao đẳng Y tế Đồng Nai • Năm học 2026 - 2027',
-        monthsPerYear: 10,
-        primaryColor: '#0f766e',
-        logoUrl: '',
-        logoSourceLabel: 'Đang dùng logo mặc định (SVG)',
-        categories: getDefaultCategories(),
-        rules: getDefaultRules(),
-        uiLabels: getDefaultUiLabels(),
-        cloudApiUrl: DEFAULT_CLOUD_API_URL,
-        driveFolderUrl: DEFAULT_DRIVE_FOLDER_URL
-      };
-    }
+function getDefaultSettings() {
+  return {
+    clubName: 'CYD Media',
+    subtitle: 'Trường Cao đẳng Y tế Đồng Nai • Năm học 2026- 2027',
+    monthsPerYear: 10,
+    primaryColor: '#000000',
+    logoUrl: '', // Dán chuỗi "data:image/jpeg;base64,..." từ file JSON vào đây
+    logoSourceLabel: 'Ảnh tải lên: 5383bc63b89b38c5618a.jpg',
+    categories: getDefaultCategories(),
+    rules: getDefaultRules(),
+    uiLabels: getDefaultUiLabels(),
+    cloudApiUrl: DEFAULT_CLOUD_API_URL,
+    driveFolderUrl: DEFAULT_DRIVE_FOLDER_URL
+  };
+}
 
     function getSeedData() {
       const members = [
