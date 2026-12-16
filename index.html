@@ -1017,14 +1017,26 @@
         <!-- Danh sách thành viên điểm danh -->
         <div id="attendanceMembersList" class="space-y-2.5"></div>
 
+        <div id="attEditingBanner" class="hidden p-3.5 rounded-2xl bg-amber-50 border border-amber-200 flex flex-wrap items-center justify-between gap-2 text-xs">
+          <span id="attEditingBannerText" class="font-bold text-amber-900">Đang chỉnh sửa buổi điểm danh đã lưu...</span>
+          <button type="button" onclick="cancelEditAttendanceSession()" class="px-3 py-1.5 rounded-xl bg-white hover:bg-amber-100 text-amber-800 border border-amber-300 font-bold cursor-pointer">
+            ✕ Hủy chỉnh sửa
+          </button>
+        </div>
+
         <div class="pt-3 border-t border-slate-200 flex flex-col sm:flex-row items-center justify-between gap-3">
           <div id="attendanceLiveSummary" class="text-xs font-semibold text-slate-600"></div>
-          <button type="button" onclick="saveAttendanceSession()" class="w-full sm:w-auto px-6 py-3 rounded-xl btn-theme font-bold text-sm shadow-sm cursor-pointer flex items-center justify-center gap-2">
-            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
-            </svg>
-            Lưu phiên điểm danh & Tự động ghi điểm vào Nhật ký
-          </button>
+          <div class="flex items-center gap-2 w-full sm:w-auto">
+            <button type="button" id="btnCancelEditAttBottom" onclick="cancelEditAttendanceSession()" class="hidden px-4 py-3 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 font-bold text-sm cursor-pointer">
+              Hủy sửa
+            </button>
+            <button type="button" id="btnSaveAttendanceSession" onclick="saveAttendanceSession()" class="w-full sm:w-auto px-6 py-3 rounded-xl btn-theme font-bold text-sm shadow-sm cursor-pointer flex items-center justify-center gap-2">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
+              </svg>
+              <span id="btnSaveAttendanceLabel">Lưu phiên điểm danh & Tự động ghi điểm vào Nhật ký</span>
+            </button>
+          </div>
         </div>
       </div>
 
@@ -1358,7 +1370,49 @@
                 </button>
               </div>
               <p class="text-[11px] text-slate-500">
-                Mỗi ngày có thao tác lưu dữ liệu, hệ thống sẽ tự tạo 1 thư mục con theo ngày (VD: <code>2026-11-24</code>) bên trong thư mục này, ghi file <code>CYD_Media_Backup_2026-11-24.json</code> và tự động xóa thư mục ngày cũ hơn <strong>7 ngày gần nhất</strong>.
+                Hệ thống tự động tạo bản sao lưu <strong>theo từng giờ có thao tác</strong> (VD: <code>CYD_Media_Backup_2026-12-16_21h.json</code>) trong thư mục ngày tương ứng và tự động giữ lại <strong>7 ngày gần nhất</strong>.
+              </p>
+            </div>
+
+            <div class="p-4 rounded-2xl bg-sky-50/70 border border-sky-200/80 space-y-2.5">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <label class="block text-xs font-bold text-slate-800">
+                  3. Khôi phục về mốc thời gian trước từ Google Drive (Theo giờ • Giữ 7 ngày)
+                </label>
+                <button type="button" id="btnLoadDriveBackups" onclick="loadDriveBackupsList()" class="px-3 py-1.5 rounded-xl bg-white hover:bg-sky-100 text-sky-800 border border-sky-200 text-xs font-bold cursor-pointer">
+                  ↻ Tải danh sách bản sao lưu
+                </button>
+              </div>
+              <div class="flex flex-col sm:flex-row gap-2">
+                <select id="driveBackupSelect" class="flex-1 px-3.5 py-2.5 text-xs sm:text-sm rounded-xl border border-slate-300 bg-white focus-theme outline-none font-mono">
+                  <option value="">-- Bấm "Tải danh sách bản sao lưu" để xem các mốc trên Drive --</option>
+                </select>
+                <button type="button" onclick="restoreSelectedDriveBackup()" class="px-5 py-2.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs sm:text-sm font-bold cursor-pointer shrink-0">
+                  ↺ Khôi phục bản đã chọn
+                </button>
+              </div>
+              <p id="driveBackupStatusHint" class="text-[11px] text-slate-500">
+                Chỉ Super Admin được phép khôi phục. Mọi lượt khôi phục đều được ghi vào sheet <code>AUDIT_LOG</code>.
+              </p>
+            </div>
+
+            <div class="p-4 rounded-2xl bg-amber-50/60 border border-amber-200/80 space-y-2">
+              <label for="alertEmailsInput" class="block text-xs font-bold text-slate-800">
+                4. Email BCN nhận cảnh báo tự động (khi có ghi đè bất thường, lệch phiên bản hoặc lỗi sao lưu Drive)
+              </label>
+              <div class="flex flex-col sm:flex-row gap-2">
+                <input
+                  id="alertEmailsInput"
+                  type="text"
+                  placeholder="VD: admin@gmail.com, thuky@gmail.com (cách nhau bằng dấu phẩy)"
+                  class="flex-1 px-3.5 py-2.5 text-sm rounded-xl border border-slate-300 bg-white focus-theme outline-none"
+                />
+                <button type="button" onclick="saveAlertEmailsConfig()" class="px-5 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs sm:text-sm font-bold cursor-pointer shrink-0">
+                  Lưu Email cảnh báo
+                </button>
+              </div>
+              <p class="text-[11px] text-slate-500">
+                Để trống nếu chưa muốn nhận email cảnh báo.
               </p>
             </div>
 
@@ -1997,7 +2051,7 @@ function getDefaultSettings() {
     }
 
     // =========================================================================
-    // 2. TRẠNG THÁI ỨNG DỤNG & LƯU TRỮ LOCALSTORAGE
+    // 2. TRẠNG THÁI ỨNG DỤNG, TOKEN PHIÊN & LƯU TRỮ CỤC BỘ (V6)
     // =========================================================================
     let appState = {
       members: [],
@@ -2005,13 +2059,30 @@ function getDefaultSettings() {
       attendanceSessions: [],
       accounts: [],
       settings: getDefaultSettings(),
-      currentUser: null, // null = chưa đăng nhập
+      currentUser: null,
       activeTab: 'ranking',
-      activeKpiPanel: null, // 'total' | 'avg' | 'above' | 'warning' | null
+      activeKpiPanel: null,
       activeSettingsSubtab: 'accounts'
     };
 
-    const SESSION_AUTH_KEY = 'cyd_media_session_auth_v1';
+    const SESSION_TOKEN_KEY = 'cyd_media_session_token_v6';
+    const APPS_SCRIPT_TEMPLATE = "// ============================================================================\n// CYD MEDIA \u2014 M\u00c3 NGU\u1ed2N GOOGLE APPS SCRIPT V6.1 (CH\u1ed0NG M\u1ea4T D\u1eee LI\u1ec6U, TOKEN PHI\u00caN,\n// GHI THEO THAO T\u00c1C, KI\u1ec2M TRA BASE VERSION, AUDIT LOG, SNAPSHOT DRIVE & B\u1ea2O M\u1eacT)\n// ============================================================================\n\nconst PARTITIONS = ['members', 'logs', 'attendanceSessions', 'accounts', 'settings'];\nconst PARTITION_SHEETS = {\n  members: 'PART_MEMBERS',\n  logs: 'PART_LOGS',\n  attendanceSessions: 'PART_ATTENDANCE',\n  accounts: 'PART_ACCOUNTS',\n  settings: 'PART_SETTINGS'\n};\n\nconst AUDIT_SHEET_NAME = 'AUDIT_LOG';\nconst CACHE_PREFIX = 'CYD_V6_PART_';\nconst CACHE_META_KEY = 'CYD_V6_META';\nconst CACHE_TOKEN_PREFIX = 'CYD_V6_TOK_';\nconst CACHE_FAIL_PREFIX = 'CYD_V6_FAIL_';\n\nconst DEFAULT_TOKEN_TTL_SECONDS = 3600; // Phi\u00ean \u0111\u0103ng nh\u1eadp 1 ti\u1ebfng (3600 gi\u00e2y), t\u1ef1 \u0111\u0103ng xu\u1ea5t khi h\u1ebft h\u1ea1n\nconst MAX_FAILED_ATTEMPTS = 6;\nconst LOCKOUT_SECONDS = 600; // Kh\u00f3a t\u1ea1m 10 ph\u00fat sau 6 l\u1ea7n nh\u1eadp sai li\u00ean ti\u1ebfp\n\nfunction doGet(e) {\n  return jsonResponse_(\n    { ok: false, error: 'Trang n\u1ed9i b\u1ed9, vui l\u00f2ng \u0111\u0103ng nh\u1eadp \u0111\u1ec3 truy c\u1eadp d\u1eef li\u1ec7u.' },\n    e && e.parameter && e.parameter.callback\n  );\n}\n\nfunction doPost(e) {\n  return handleRequest_(e);\n}\n\nfunction getDefaultMemberPassword_(mssv) {\n  const clean = String(mssv || '').trim();\n  return clean.length >= 4 ? clean.slice(-4) : (clean || '1234');\n}\n\nfunction getFallbackSuperAdmins_() {\n  return [\n    {\n      id: 'acc_super_admin_01',\n      username: 'Admin01',\n      password: '1234',\n      displayName: 'L\u00ea Ng\u1ecdc',\n      roleLabel: 'Super Admin \u2022 Quy\u1ec1n cao nh\u1ea5t',\n      isSuperAdmin: true,\n      active: true,\n      mustChangePassword: false,\n      permissions: { addP: true, addR: true, addD: true, manageMembers: true, attendance: true, deleteLogs: true, manageSettings: true, manageAccounts: true }\n    },\n    {\n      id: 'acc_super_admin_02',\n      username: 'Admin02',\n      password: '1234',\n      displayName: 'Qu\u1ea3n tr\u1ecb vi\u00ean 02 (Admin02)',\n      roleLabel: 'Super Admin \u2022 Quy\u1ec1n cao nh\u1ea5t',\n      isSuperAdmin: true,\n      active: true,\n      mustChangePassword: false,\n      permissions: { addP: true, addR: true, addD: true, manageMembers: true, attendance: true, deleteLogs: true, manageSettings: true, manageAccounts: true }\n    }\n  ];\n}\n\n// B\u0103m m\u1eadt kh\u1ea9u c\u00f3 salt (l\u01b0u d\u1ea1ng \"sha256$<salt>$<hex>\")\nfunction hashPassword_(plainPwd, optSalt) {\n  const pwd = String(plainPwd || '');\n  const salt = optSalt || Utilities.getUuid().replace(/-/g, '').slice(0, 12);\n  const digest = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, salt + ':' + pwd, Utilities.Charset.UTF_8);\n  const hex = digest.map(function(b) {\n    const v = (b < 0 ? b + 256 : b).toString(16);\n    return v.length === 1 ? '0' + v : v;\n  }).join('');\n  return 'sha256$' + salt + '$' + hex;\n}\n\nfunction verifyPassword_(plainPwd, storedPwd) {\n  const input = String(plainPwd || '');\n  const stored = String(storedPwd || '');\n  if (!stored) return false;\n  if (stored.indexOf('sha256$') === 0) {\n    const parts = stored.split('$');\n    if (parts.length !== 3) return false;\n    const computed = hashPassword_(input, parts[1]);\n    return computed === stored;\n  }\n  // T\u01b0\u01a1ng th\u00edch m\u1eadt kh\u1ea9u d\u1ea1ng c\u0169 (plaintext)\n  return input === stored;\n}\n\nfunction normalizeAccountPasswordHash_(acc) {\n  if (!acc || !acc.password) return acc;\n  if (String(acc.password).indexOf('sha256$') !== 0) {\n    acc.password = hashPassword_(acc.password);\n  }\n  return acc;\n}\n\n// Lu\u00f4n b\u1ea3o to\u00e0n Super Admin v\u00e0 tr\u1ea1ng th\u00e1i kh\u00f3a/m\u1edf kh\u00f3a th\u1ee7 c\u00f4ng (active)\nfunction syncMemberAccountsServer_(members, incomingAccounts, existingServerAccounts, allowAdminEditAccounts) {\n  const baseList = Array.isArray(existingServerAccounts) && existingServerAccounts.length > 0\n    ? JSON.parse(JSON.stringify(existingServerAccounts))\n    : (Array.isArray(incomingAccounts) ? JSON.parse(JSON.stringify(incomingAccounts)) : []);\n\n  baseList.forEach(function(a) { normalizeAccountPasswordHash_(a); });\n\n  if (allowAdminEditAccounts && Array.isArray(incomingAccounts) && incomingAccounts.length > 0) {\n    const byId = {};\n    const byUser = {};\n    incomingAccounts.forEach(function(inc) {\n      if (!inc) return;\n      const copy = JSON.parse(JSON.stringify(inc));\n      normalizeAccountPasswordHash_(copy);\n      if (copy.id) byId[copy.id] = copy;\n      if (copy.username) byUser[String(copy.username).trim().toLowerCase()] = copy;\n    });\n\n    const merged = [];\n    baseList.forEach(function(existing) {\n      const match = byId[existing.id] || byUser[String(existing.username || '').trim().toLowerCase()];\n      if (match) {\n        // Kh\u00f4ng cho ph\u00e9p x\u00f3a ho\u1eb7c h\u1ea1 quy\u1ec1n Super Admin g\u1ed1c qua ch\u1ec9nh s\u1eeda th\u00f4ng th\u01b0\u1eddng\n        if (existing.isSuperAdmin) {\n          match.isSuperAdmin = true;\n          match.active = true;\n          match.permissions = { addP: true, addR: true, addD: true, manageMembers: true, attendance: true, deleteLogs: true, manageSettings: true, manageAccounts: true };\n        }\n        // N\u1ebfu ng\u01b0\u1eddi s\u1eeda kh\u00f4ng \u0111\u1ed5i m\u1eadt kh\u1ea9u (g\u1eedi r\u1ed7ng ho\u1eb7c tr\u00f9ng hash c\u0169), gi\u1eef hash hi\u1ec7n t\u1ea1i\n        if (!match.password || match.password === existing.password) {\n          match.password = existing.password;\n        }\n        merged.push(Object.assign({}, existing, match));\n      } else if (existing.isSuperAdmin) {\n        merged.push(existing);\n      }\n    });\n\n    incomingAccounts.forEach(function(inc) {\n      if (!inc || !inc.username) return;\n      const exists = merged.some(function(m) {\n        return m.id === inc.id || String(m.username || '').trim().toLowerCase() === String(inc.username || '').trim().toLowerCase();\n      });\n      if (!exists) {\n        const copy = JSON.parse(JSON.stringify(inc));\n        normalizeAccountPasswordHash_(copy);\n        if (!copy.id) copy.id = 'acc_' + Utilities.getUuid().slice(0, 8);\n        merged.push(copy);\n      }\n    });\n\n    baseList.length = 0;\n    merged.forEach(function(m) { baseList.push(m); });\n  }\n\n  // \u0110\u1ea3m b\u1ea3o lu\u00f4n c\u00f3 \u0111\u1ee7 t\u00e0i kho\u1ea3n Super Admin\n  const fallbacks = getFallbackSuperAdmins_().map(function(sa) {\n    sa.password = hashPassword_(sa.password);\n    return sa;\n  });\n  fallbacks.forEach(function(fb) {\n    const found = baseList.find(function(a) {\n      return a.id === fb.id || String(a.username || '').trim().toLowerCase() === String(fb.username).toLowerCase();\n    });\n    if (!found) {\n      baseList.unshift(fb);\n    } else {\n      found.isSuperAdmin = true;\n      found.active = true;\n      found.permissions = fb.permissions;\n      normalizeAccountPasswordHash_(found);\n    }\n  });\n\n  // \u0110\u1ed3ng b\u1ed9 t\u00e0i kho\u1ea3n th\u00e0nh vi\u00ean theo danh s\u00e1ch members nh\u01b0ng t\u00f4n tr\u1ecdng tr\u1ea1ng th\u00e1i kh\u00f3a th\u1ee7 c\u00f4ng\n  (members || []).forEach(function(m) {\n    const mssv = String(m.mssv || '').trim().toUpperCase();\n    if (!mssv) return;\n    const statusLocked = (m.memberType === 'R\u1eddi CLB' || m.memberType === '\u0110\u00ecnh ch\u1ec9');\n    let acc = null;\n    for (let i = 0; i < baseList.length; i++) {\n      if (baseList[i].memberId === m.id || (!baseList[i].isSuperAdmin && String(baseList[i].username || '').trim().toUpperCase() === mssv)) {\n        acc = baseList[i];\n        break;\n      }\n    }\n    if (!acc) {\n      baseList.push({\n        id: 'acc_mem_' + m.id,\n        memberId: m.id,\n        username: mssv,\n        password: hashPassword_(getDefaultMemberPassword_(mssv)),\n        displayName: m.name || mssv,\n        roleLabel: m.role || 'Th\u00e0nh vi\u00ean CLB',\n        isSuperAdmin: false,\n        active: !statusLocked,\n        manualLocked: false,\n        mustChangePassword: true,\n        permissions: { addP: false, addR: false, addD: false, manageMembers: false, attendance: false, deleteLogs: false, manageSettings: false, manageAccounts: false }\n      });\n    } else if (!acc.isSuperAdmin) {\n      acc.memberId = m.id;\n      acc.username = mssv;\n      acc.displayName = m.name || acc.displayName;\n      acc.roleLabel = m.role || acc.roleLabel || 'Th\u00e0nh vi\u00ean CLB';\n      if (statusLocked) {\n        acc.active = false;\n      } else if (acc.manualLocked !== true) {\n        acc.active = true;\n      }\n      if (!acc.password) {\n        acc.password = hashPassword_(getDefaultMemberPassword_(mssv));\n      } else {\n        normalizeAccountPasswordHash_(acc);\n      }\n    }\n  });\n\n  return baseList;\n}\n\nfunction stripSensitiveAccountFields_(acc) {\n  const copy = JSON.parse(JSON.stringify(acc || {}));\n  delete copy.password;\n  return copy;\n}\n\n// Qu\u1ea3n l\u00fd Session Token c\u00f3 th\u1eddi h\u1ea1n & t\u1ef1 gia h\u1ea1n\nfunction issueSessionToken_(account, trustOfficeDevice) {\n  const token = Utilities.getUuid().replace(/-/g, '') + Utilities.getUuid().replace(/-/g, '');\n  const ttl = DEFAULT_TOKEN_TTL_SECONDS;\n  const expiresAt = Date.now() + ttl * 1000;\n  const sessionObj = {\n    token: token,\n    accountId: account.id,\n    username: account.username,\n    ttlSeconds: ttl,\n    expiresAt: expiresAt\n  };\n  try {\n    CacheService.getScriptCache().put(CACHE_TOKEN_PREFIX + token, JSON.stringify(sessionObj), Math.min(ttl, 21600));\n  } catch (e) {}\n  // L\u01b0u d\u1ef1 ph\u00f2ng trong PropertiesService cho phi\u00ean d\u00e0i / thi\u1ebft b\u1ecb v\u0103n ph\u00f2ng\n  try {\n    const props = PropertiesService.getScriptProperties();\n    props.setProperty('TOK_' + token, JSON.stringify(sessionObj));\n  } catch (e) {}\n  return { token: token, expiresAt: expiresAt, ttlSeconds: ttl };\n}\n\nfunction verifyAndRenewSession_(ss, token) {\n  const cleanToken = String(token || '').trim();\n  if (!cleanToken) return null;\n\n  let sessionObj = null;\n  const cache = CacheService.getScriptCache();\n  try {\n    const rawC = cache.get(CACHE_TOKEN_PREFIX + cleanToken);\n    if (rawC) sessionObj = JSON.parse(rawC);\n  } catch (e) {}\n\n  if (!sessionObj) {\n    try {\n      const props = PropertiesService.getScriptProperties();\n      const rawP = props.getProperty('TOK_' + cleanToken);\n      if (rawP) sessionObj = JSON.parse(rawP);\n    } catch (e) {}\n  }\n\n  if (!sessionObj || !sessionObj.accountId) return null;\n  if (Number(sessionObj.expiresAt) < Date.now()) {\n    try {\n      cache.remove(CACHE_TOKEN_PREFIX + cleanToken);\n      PropertiesService.getScriptProperties().deleteProperty('TOK_' + cleanToken);\n    } catch (e) {}\n    return null;\n  }\n\n  let accounts = readPartition_(ss, 'accounts');\n  if (!Array.isArray(accounts)) return null;\n  const acc = accounts.find(function(a) {\n    return a.id === sessionObj.accountId || String(a.username || '').toLowerCase() === String(sessionObj.username || '').toLowerCase();\n  });\n  if (!acc || acc.active === false) return null;\n\n  // T\u1ef1 gia h\u1ea1n th\u00eam TTL khi c\u00f3 ho\u1ea1t \u0111\u1ed9ng\n  const ttl = Number(sessionObj.ttlSeconds) || DEFAULT_TOKEN_TTL_SECONDS;\n  sessionObj.expiresAt = Date.now() + ttl * 1000;\n  try {\n    cache.put(CACHE_TOKEN_PREFIX + cleanToken, JSON.stringify(sessionObj), Math.min(ttl, 21600));\n    PropertiesService.getScriptProperties().setProperty('TOK_' + cleanToken, JSON.stringify(sessionObj));\n  } catch (e) {}\n\n  return { account: acc, session: sessionObj };\n}\n\nfunction checkLoginLockout_(usernameLower) {\n  const key = CACHE_FAIL_PREFIX + encodeURIComponent(usernameLower);\n  try {\n    const raw = CacheService.getScriptCache().get(key);\n    if (!raw) return { locked: false, remainingSec: 0 };\n    const info = JSON.parse(raw);\n    if (info && info.lockedUntil && Number(info.lockedUntil) > Date.now()) {\n      return { locked: true, remainingSec: Math.ceil((Number(info.lockedUntil) - Date.now()) / 1000) };\n    }\n  } catch (e) {}\n  return { locked: false, remainingSec: 0 };\n}\n\nfunction recordFailedLogin_(usernameLower) {\n  const key = CACHE_FAIL_PREFIX + encodeURIComponent(usernameLower);\n  const cache = CacheService.getScriptCache();\n  let count = 0;\n  try {\n    const raw = cache.get(key);\n    if (raw) {\n      const info = JSON.parse(raw);\n      count = Number(info.count) || 0;\n    }\n  } catch (e) {}\n  count += 1;\n  const lockedUntil = count >= MAX_FAILED_ATTEMPTS ? (Date.now() + LOCKOUT_SECONDS * 1000) : 0;\n  try {\n    cache.put(key, JSON.stringify({ count: count, lockedUntil: lockedUntil }), LOCKOUT_SECONDS);\n  } catch (e) {}\n  return { count: count, locked: lockedUntil > 0, lockoutSeconds: LOCKOUT_SECONDS };\n}\n\nfunction clearFailedLogin_(usernameLower) {\n  try {\n    CacheService.getScriptCache().remove(CACHE_FAIL_PREFIX + encodeURIComponent(usernameLower));\n  } catch (e) {}\n}\n\nfunction readPartition_(ss, partName) {\n  const cacheKey = CACHE_PREFIX + partName;\n  try {\n    const cached = CacheService.getScriptCache().get(cacheKey);\n    if (cached) return JSON.parse(cached);\n  } catch (e) {}\n\n  const sh = getOrCreateSheet_(ss, PARTITION_SHEETS[partName]);\n  const lastRow = sh.getLastRow();\n  if (lastRow < 2) return null;\n  const meta = sh.getRange(2, 1, 1, 4).getValues()[0];\n  const updatedAt = meta[0] || '';\n  const chunkCount = Number(meta[2]) || 0;\n  if (!updatedAt || chunkCount === 0 || lastRow < 2 + chunkCount) return null;\n\n  const rows = sh.getRange(3, 1, chunkCount, 1).getValues();\n  const rawJson = rows.map(function(r) { return r[0]; }).join('');\n  const parsed = JSON.parse(rawJson);\n\n  try {\n    if (rawJson.length <= 90000) {\n      CacheService.getScriptCache().put(cacheKey, rawJson, 600);\n    }\n  } catch (e) {}\n  return parsed;\n}\n\n// Ghi ph\u00e2n v\u00f9ng an to\u00e0n: ch\u1ec9 \"ch\u1ed1t\" phi\u00ean b\u1ea3n m\u1edbi sau khi ghi th\u00e0nh c\u00f4ng\nfunction writePartition_(ss, partName, value, updatedBy, nowStr) {\n  const sh = getOrCreateSheet_(ss, PARTITION_SHEETS[partName]);\n  const jsonStr = JSON.stringify(value);\n  const chunkSize = 45000;\n  const chunks = [];\n  for (let i = 0; i < jsonStr.length; i += chunkSize) {\n    chunks.push([jsonStr.substring(i, i + chunkSize)]);\n  }\n\n  const currentMeta = getGlobalMeta_(ss);\n  const nextVer = (Number(currentMeta.partVersions[partName]) || 0) + 1;\n\n  // X\u00f3a cache tr\u01b0\u1edbc khi ghi \u0111\u1ec3 tr\u00e1nh \u0111\u1ecdc nh\u1ea7m b\u1ea3n c\u0169 n\u1ebfu ghi l\u1ed7i gi\u1eefa ch\u1eebng\n  try {\n    CacheService.getScriptCache().remove(CACHE_PREFIX + partName);\n  } catch (e) {}\n\n  sh.clearContents();\n  sh.getRange(1, 1, 1, 4).setValues([['UPDATED_AT', 'UPDATED_BY', 'CHUNK_COUNT', 'VERSION']]);\n  sh.getRange(2, 1, 1, 4).setValues([[nowStr, updatedBy || 'WebApp', chunks.length, nextVer]]);\n  if (chunks.length > 0) {\n    sh.getRange(3, 1, chunks.length, 1).setValues(chunks);\n  }\n  SpreadsheetApp.flush();\n\n  try {\n    if (jsonStr.length <= 90000) {\n      CacheService.getScriptCache().put(CACHE_PREFIX + partName, jsonStr, 600);\n    }\n  } catch (e) {}\n\n  updateGlobalMeta_(ss, partName, updatedBy, nowStr, nextVer);\n}\n\nfunction updateGlobalMeta_(ss, changedPart, updatedBy, nowStr, newPartVer) {\n  const metaSheet = getOrCreateSheet_(ss, 'STATE_META_V5');\n  const existing = getGlobalMeta_(ss);\n  existing.updatedAt = nowStr;\n  existing.updatedBy = updatedBy || 'WebApp';\n  existing.version = (Number(existing.version) || 0) + 1;\n  existing.partTimestamps[changedPart] = nowStr;\n  existing.partVersions[changedPart] = Number(newPartVer) || ((Number(existing.partVersions[changedPart]) || 0) + 1);\n\n  metaSheet.clearContents();\n  metaSheet.getRange(1, 1, 1, 5).setValues([['GLOBAL_UPDATED_AT', 'UPDATED_BY', 'PART_TIMESTAMPS_JSON', 'VERSION', 'PART_VERSIONS_JSON']]);\n  metaSheet.getRange(2, 1, 1, 5).setValues([[\n    nowStr,\n    existing.updatedBy,\n    JSON.stringify(existing.partTimestamps),\n    existing.version,\n    JSON.stringify(existing.partVersions)\n  ]]);\n\n  try {\n    CacheService.getScriptCache().put(CACHE_META_KEY, JSON.stringify(existing), 600);\n  } catch (e) {}\n}\n\nfunction getGlobalMeta_(ss) {\n  try {\n    const cached = CacheService.getScriptCache().get(CACHE_META_KEY);\n    if (cached) {\n      const p = JSON.parse(cached);\n      if (p && p.updatedAt) {\n        p.partVersions = p.partVersions || {};\n        p.partTimestamps = p.partTimestamps || {};\n        p.version = Number(p.version) || 1;\n        return p;\n      }\n    }\n  } catch (e) {}\n\n  const metaSheet = getOrCreateSheet_(ss, 'STATE_META_V5');\n  if (metaSheet.getLastRow() < 2) {\n    return { updatedAt: '', updatedBy: '', partTimestamps: {}, version: 0, partVersions: {} };\n  }\n  const row = metaSheet.getRange(2, 1, 1, 5).getValues()[0];\n  let partTs = {};\n  let partVer = {};\n  try { if (row[2]) partTs = JSON.parse(String(row[2])); } catch (e) {}\n  try { if (row[4]) partVer = JSON.parse(String(row[4])); } catch (e) {}\n  return {\n    updatedAt: row[0] ? String(row[0]) : '',\n    updatedBy: row[1] ? String(row[1]) : '',\n    partTimestamps: partTs,\n    version: Number(row[3]) || (row[0] ? 1 : 0),\n    partVersions: partVer\n  };\n}\n\nfunction appendAuditLog_(ss, actorLabel, actionName, detailText) {\n  try {\n    const sh = getOrCreateSheet_(ss, AUDIT_SHEET_NAME);\n    if (sh.getLastRow() === 0) {\n      sh.getRange(1, 1, 1, 4).setValues([['TH\u1edcI GIAN', 'NG\u01af\u1edcI THAO T\u00c1C', 'H\u00c0NH \u0110\u1ed8NG', 'CHI TI\u1ebeT']]);\n    }\n    const ts = Utilities.formatDate(new Date(), 'Asia/Ho_Chi_Minh', 'yyyy-MM-dd HH:mm:ss');\n    sh.appendRow([ts, actorLabel || 'H\u1ec7 th\u1ed1ng', actionName || '', String(detailText || '').slice(0, 1000)]);\n  } catch (e) {}\n}\n\nfunction notifyBcnAlert_(ss, subjectSuffix, bodyText) {\n  try {\n    const settings = readPartition_(ss, 'settings') || {};\n    const recipients = String(settings.alertEmails || '').trim();\n    if (!recipients) return;\n    MailApp.sendEmail({\n      to: recipients,\n      subject: '[CYD Media C\u1ea3nh b\u00e1o] ' + subjectSuffix,\n      body: bodyText + '\\n\\nTh\u1eddi gian: ' + new Date().toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' })\n    });\n  } catch (e) {}\n}\n\n// Ki\u1ec3m tra d\u1eef li\u1ec7u b\u1ea5t th\u01b0\u1eddng (m\u1ea5t > 20% members/logs ho\u1eb7c \u0111\u1ea9y nh\u1ea7m d\u1eef li\u1ec7u m\u1eabu)\nfunction validateAntiCorruption_(ss, partName, nextValue, allowBulkShrink) {\n  if (allowBulkShrink) return { ok: true };\n\n  if (partName === 'members' && Array.isArray(nextValue)) {\n    const cur = readPartition_(ss, 'members');\n    if (Array.isArray(cur) && cur.length >= 5) {\n      if (nextValue.length < Math.floor(cur.length * 0.8)) {\n        return { ok: false, reason: 'S\u1ed1 l\u01b0\u1ee3ng th\u00e0nh vi\u00ean gi\u1ea3m b\u1ea5t th\u01b0\u1eddng t\u1eeb ' + cur.length + ' xu\u1ed1ng ' + nextValue.length + ' (>20%). H\u1ec7 th\u1ed1ng \u0111\u00e3 ch\u1eb7n \u0111\u1ec3 tr\u00e1nh m\u1ea5t d\u1eef li\u1ec7u.' };\n      }\n      // Ch\u1eb7n ghi \u0111\u00e8 d\u1eef li\u1ec7u th\u1eadt b\u1eb1ng b\u1ed9 seed m\u1eabu m1..m9\n      const curIds = cur.map(function(m) { return m.id; });\n      const nextIds = nextValue.map(function(m) { return m.id; });\n      const isSeedOverwrite = !curIds.includes('m1') && nextIds.includes('m1') && nextIds.includes('m2') && nextValue.length <= 10;\n      if (isSeedOverwrite) {\n        return { ok: false, reason: 'Ph\u00e1t hi\u1ec7n d\u1eef li\u1ec7u m\u1eabu m\u1eb7c \u0111\u1ecbnh c\u00f3 nguy c\u01a1 ghi \u0111\u00e8 d\u1eef li\u1ec7u CLB hi\u1ec7n t\u1ea1i. \u0110\u00e3 ch\u1eb7n.' };\n      }\n    }\n  }\n\n  if (partName === 'logs' && Array.isArray(nextValue)) {\n    const cur = readPartition_(ss, 'logs');\n    if (Array.isArray(cur) && cur.length >= 10) {\n      if (nextValue.length < Math.floor(cur.length * 0.8)) {\n        return { ok: false, reason: 'S\u1ed1 l\u01b0\u1ee3ng b\u1ea3n ghi nh\u1eadt k\u00fd gi\u1ea3m b\u1ea5t th\u01b0\u1eddng t\u1eeb ' + cur.length + ' xu\u1ed1ng ' + nextValue.length + ' (>20%). H\u1ec7 th\u1ed1ng \u0111\u00e3 ch\u1eb7n \u0111\u1ec3 tr\u00e1nh m\u1ea5t \u0111i\u1ec3m.' };\n      }\n    }\n  }\n\n  return { ok: true };\n}\n\nfunction ensurePartitionedState_(ss) {\n  const meta = getGlobalMeta_(ss);\n  if (meta.updatedAt) return true;\n\n  const legacySheet = ss.getSheetByName('SYSTEM_STATE_JSON');\n  if (!legacySheet || legacySheet.getLastRow() < 2) return false;\n  const legacyMeta = legacySheet.getRange(2, 1, 1, 3).getValues()[0];\n  const updatedAt = legacyMeta[0] || '';\n  const chunkCount = Number(legacyMeta[2]) || 0;\n  if (!updatedAt || chunkCount === 0) return false;\n\n  const rows = legacySheet.getRange(3, 1, chunkCount, 1).getValues();\n  const fullJson = rows.map(function(r) { return r[0]; }).join('');\n  const data = JSON.parse(fullJson);\n  const nowStr = String(updatedAt) || new Date().toISOString();\n\n  data.accounts = syncMemberAccountsServer_(data.members, data.accounts, [], true);\n  PARTITIONS.forEach(function(p) {\n    const val = (p === 'settings') ? (data.settings || {}) : (Array.isArray(data[p]) ? data[p] : []);\n    writePartition_(ss, p, val, 'Migration_V4_To_V6', nowStr);\n  });\n  return true;\n}\n\nfunction handleRequest_(e) {\n  const lock = LockService.getScriptLock();\n  try {\n    lock.waitLock(20000);\n  } catch (lockErr) {\n    return jsonResponse_({ ok: false, error: 'H\u1ec7 th\u1ed1ng \u0111ang b\u1eadn x\u1eed l\u00fd thao t\u00e1c kh\u00e1c, vui l\u00f2ng th\u1eed l\u1ea1i sau 2 gi\u00e2y.' }, e && e.parameter && e.parameter.callback);\n  }\n\n  try {\n    const ss = SpreadsheetApp.getActiveSpreadsheet();\n    ensurePartitionedState_(ss);\n\n    const rawBody = (e && e.postData && e.postData.contents) ? e.postData.contents : '{}';\n    const payload = JSON.parse(rawBody);\n    const action = payload && payload.action ? String(payload.action) : '';\n    const callback = e && e.parameter && e.parameter.callback;\n\n    // 0. L\u1ea4Y LOGO & M\u00c0U TH\u01af\u01a0NG HI\u1ec6U CHO C\u1ed4NG \u0110\u0102NG NH\u1eacP\n    if (action === 'GET_BRANDING') {\n      const s = readPartition_(ss, 'settings') || {};\n      return jsonResponse_({\n        ok: true,\n        branding: {\n          logoUrl: s.logoUrl || '',\n          primaryColor: s.primaryColor || '#000000',\n          clubName: s.clubName || 'CYD Media',\n          subtitle: s.subtitle || ''\n        }\n      }, callback);\n    }\n\n    // 1. \u0110\u0102NG NH\u1eacP C\u1ea4P TOKEN PHI\u00caN & T\u1ea2I DELTA DATA\n    if (action === 'LOGIN_AND_FETCH') {\n      const u = String(payload.username || '').trim().toLowerCase();\n      const p = String(payload.password || '').trim();\n      const trustOffice = Boolean(payload.trustOfficeDevice);\n\n      if (!u || !p) {\n        return jsonResponse_({ ok: false, error: 'Vui l\u00f2ng nh\u1eadp \u0111\u1ea7y \u0111\u1ee7 t\u00e0i kho\u1ea3n v\u00e0 m\u1eadt kh\u1ea9u.' }, callback);\n      }\n\n      const lockCheck = checkLoginLockout_(u);\n      if (lockCheck.locked) {\n        return jsonResponse_({\n          ok: false,\n          error: 'T\u00e0i kho\u1ea3n t\u1ea1m kh\u00f3a \u0111\u0103ng nh\u1eadp do nh\u1eadp sai nhi\u1ec1u l\u1ea7n. Vui l\u00f2ng th\u1eed l\u1ea1i sau ' + lockCheck.remainingSec + ' gi\u00e2y.'\n        }, callback);\n      }\n\n      const meta = getGlobalMeta_(ss);\n      if (!meta.updatedAt) {\n        return jsonResponse_({ ok: true, empty: true, updatedAt: '', version: 0 }, callback);\n      }\n\n      let accounts = readPartition_(ss, 'accounts');\n      if (!Array.isArray(accounts)) {\n        const membersTmp = readPartition_(ss, 'members') || [];\n        accounts = syncMemberAccountsServer_(membersTmp, [], [], false);\n        writePartition_(ss, 'accounts', accounts, 'AutoInitAccounts', new Date().toISOString());\n      } else {\n        const beforeHash = JSON.stringify(accounts);\n        accounts = syncMemberAccountsServer_(readPartition_(ss, 'members') || [], [], accounts, false);\n        if (JSON.stringify(accounts) !== beforeHash) {\n          writePartition_(ss, 'accounts', accounts, 'EnsureSuperAdmin', new Date().toISOString());\n        }\n      }\n\n      const matched = accounts.find(function(a) {\n        return String(a.username || '').trim().toLowerCase() === u && verifyPassword_(p, a.password);\n      });\n\n      if (!matched) {\n        const failInfo = recordFailedLogin_(u);\n        const msg = failInfo.locked\n          ? 'Nh\u1eadp sai qu\u00e1 ' + MAX_FAILED_ATTEMPTS + ' l\u1ea7n. T\u00e0i kho\u1ea3n t\u1ea1m kh\u00f3a ' + LOCKOUT_SECONDS + ' gi\u00e2y.'\n          : 'T\u00e0i kho\u1ea3n ho\u1eb7c m\u1eadt kh\u1ea9u kh\u00f4ng ch\u00ednh x\u00e1c (c\u00f2n ' + Math.max(0, MAX_FAILED_ATTEMPTS - failInfo.count) + ' l\u1ea7n th\u1eed).';\n        return jsonResponse_({ ok: false, error: msg }, callback);\n      }\n\n      clearFailedLogin_(u);\n\n      if (matched.active === false) {\n        return jsonResponse_({ ok: false, error: 'T\u00e0i kho\u1ea3n \u0111\u00e3 b\u1ecb kh\u00f3a do R\u1eddi CLB, \u0110\u00ecnh ch\u1ec9 ho\u1eb7c kh\u00f3a qu\u1ea3n tr\u1ecb.' }, callback);\n      }\n\n      const sessionIssued = issueSessionToken_(matched, trustOffice);\n      const latestMeta = getGlobalMeta_(ss);\n      const clientPartVer = (payload.clientPartVersions && typeof payload.clientPartVersions === 'object') ? payload.clientPartVersions : {};\n      const clientPartTs = (payload.clientPartTimestamps && typeof payload.clientPartTimestamps === 'object') ? payload.clientPartTimestamps : {};\n      const canSeeAllAccounts = Boolean(matched.isSuperAdmin || (matched.permissions && matched.permissions.manageAccounts));\n\n      const partialData = {};\n      const changedParts = [];\n      PARTITIONS.forEach(function(partName) {\n        const sVer = Number(latestMeta.partVersions[partName]) || 1;\n        const cVer = Number(clientPartVer[partName]) || 0;\n        const sTs = latestMeta.partTimestamps[partName] || latestMeta.updatedAt;\n        const cTs = clientPartTs[partName] || '';\n\n        const isChanged = (cVer > 0) ? (cVer !== sVer) : (!cTs || cTs !== sTs);\n        if (isChanged) {\n          changedParts.push(partName);\n          if (partName === 'accounts') {\n            partialData.accounts = canSeeAllAccounts\n              ? accounts.map(stripSensitiveAccountFields_)\n              : [stripSensitiveAccountFields_(matched)];\n          } else {\n            const val = readPartition_(ss, partName);\n            partialData[partName] = (partName === 'settings') ? (val || {}) : (Array.isArray(val) ? val : []);\n          }\n        }\n      });\n\n      const isDefaultPwd = verifyPassword_(getDefaultMemberPassword_(matched.username), matched.password);\n\n      return jsonResponse_({\n        ok: true,\n        empty: false,\n        sessionToken: sessionIssued.token,\n        expiresAt: sessionIssued.expiresAt,\n        mustChangePassword: Boolean(matched.mustChangePassword || isDefaultPwd),\n        user: stripSensitiveAccountFields_(matched),\n        updatedAt: latestMeta.updatedAt,\n        version: latestMeta.version,\n        partVersions: latestMeta.partVersions,\n        partTimestamps: latestMeta.partTimestamps,\n        changedParts: changedParts,\n        data: partialData\n      }, callback);\n    }\n\n    // 2. L\u00c0M M\u1edaI D\u1eee LI\u1ec6U B\u1eb0NG TOKEN PHI\u00caN (KH\u00d4NG G\u1eecI M\u1eacT KH\u1ea8U)\n    if (action === 'FETCH_DELTA') {\n      const auth = verifyAndRenewSession_(ss, payload.sessionToken);\n      if (!auth) {\n        return jsonResponse_({ ok: false, sessionExpired: true, error: 'Phi\u00ean \u0111\u0103ng nh\u1eadp \u0111\u00e3 h\u1ebft h\u1ea1n, vui l\u00f2ng \u0111\u0103ng nh\u1eadp l\u1ea1i.' }, callback);\n      }\n      const matched = auth.account;\n      const meta = getGlobalMeta_(ss);\n      const clientPartVer = (payload.clientPartVersions && typeof payload.clientPartVersions === 'object') ? payload.clientPartVersions : {};\n      const canSeeAllAccounts = Boolean(matched.isSuperAdmin || (matched.permissions && matched.permissions.manageAccounts));\n      const accounts = readPartition_(ss, 'accounts') || [];\n\n      const partialData = {};\n      const changedParts = [];\n      PARTITIONS.forEach(function(partName) {\n        const sVer = Number(meta.partVersions[partName]) || 1;\n        const cVer = Number(clientPartVer[partName]) || 0;\n        if (cVer !== sVer) {\n          changedParts.push(partName);\n          if (partName === 'accounts') {\n            partialData.accounts = canSeeAllAccounts\n              ? accounts.map(stripSensitiveAccountFields_)\n              : [stripSensitiveAccountFields_(matched)];\n          } else {\n            const val = readPartition_(ss, partName);\n            partialData[partName] = (partName === 'settings') ? (val || {}) : (Array.isArray(val) ? val : []);\n          }\n        }\n      });\n\n      return jsonResponse_({\n        ok: true,\n        expiresAt: auth.session.expiresAt,\n        user: stripSensitiveAccountFields_(matched),\n        updatedAt: meta.updatedAt,\n        version: meta.version,\n        partVersions: meta.partVersions,\n        partTimestamps: meta.partTimestamps,\n        changedParts: changedParts,\n        data: partialData\n      }, callback);\n    }\n\n    // 3. \u0110\u1ed4I M\u1eacT KH\u1ea8U C\u00c1 NH\u00c2N (H\u1ed6 TR\u1ee2 TOKEN HO\u1eb6C M\u1eacT KH\u1ea8U C\u0168)\n    if (action === 'CHANGE_PASSWORD') {\n      const newPwd = String(payload.newPassword || '').trim();\n      if (newPwd.length < 4) {\n        return jsonResponse_({ ok: false, error: 'M\u1eadt kh\u1ea9u m\u1edbi ph\u1ea3i c\u00f3 \u00edt nh\u1ea5t 4 k\u00fd t\u1ef1.' }, callback);\n      }\n\n      let accounts = readPartition_(ss, 'accounts');\n      if (!Array.isArray(accounts)) {\n        return jsonResponse_({ ok: false, error: 'H\u1ec7 th\u1ed1ng ch\u01b0a c\u00f3 d\u1eef li\u1ec7u t\u00e0i kho\u1ea3n.' }, callback);\n      }\n\n      let targetAcc = null;\n      if (payload.sessionToken) {\n        const auth = verifyAndRenewSession_(ss, payload.sessionToken);\n        if (!auth) {\n          return jsonResponse_({ ok: false, sessionExpired: true, error: 'Phi\u00ean \u0111\u0103ng nh\u1eadp \u0111\u00e3 h\u1ebft h\u1ea1n.' }, callback);\n        }\n        const oldPwd = String(payload.oldPassword || '').trim();\n        if (!verifyPassword_(oldPwd, auth.account.password)) {\n          return jsonResponse_({ ok: false, error: 'M\u1eadt kh\u1ea9u hi\u1ec7n t\u1ea1i kh\u00f4ng ch\u00ednh x\u00e1c.' }, callback);\n        }\n        targetAcc = accounts.find(function(a) { return a.id === auth.account.id; });\n      } else {\n        const u = String(payload.username || '').trim().toLowerCase();\n        const oldPwd = String(payload.oldPassword || '').trim();\n        targetAcc = accounts.find(function(a) {\n          return String(a.username || '').trim().toLowerCase() === u && verifyPassword_(oldPwd, a.password);\n        });\n      }\n\n      if (!targetAcc) {\n        return jsonResponse_({ ok: false, error: 'Th\u00f4ng tin x\u00e1c th\u1ef1c ho\u1eb7c m\u1eadt kh\u1ea9u hi\u1ec7n t\u1ea1i kh\u00f4ng \u0111\u00fang.' }, callback);\n      }\n      if (targetAcc.active === false) {\n        return jsonResponse_({ ok: false, error: 'T\u00e0i kho\u1ea3n \u0111ang b\u1ecb kh\u00f3a.' }, callback);\n      }\n\n      targetAcc.password = hashPassword_(newPwd);\n      targetAcc.mustChangePassword = false;\n      const nowStr = new Date().toISOString();\n      writePartition_(ss, 'accounts', accounts, targetAcc.displayName + ' (\u0110\u1ed5i MK)', nowStr);\n      appendAuditLog_(ss, targetAcc.displayName + ' (' + targetAcc.username + ')', 'CHANGE_PASSWORD', '\u0110\u1ed5i m\u1eadt kh\u1ea9u c\u00e1 nh\u00e2n');\n\n      const meta = getGlobalMeta_(ss);\n      return jsonResponse_({\n        ok: true,\n        mustChangePassword: false,\n        updatedAt: nowStr,\n        version: meta.version,\n        partVersions: meta.partVersions,\n        partTimestamps: meta.partTimestamps\n      }, callback);\n    }\n\n    // 4. TH\u1ef0C THI T\u1eeaNG THAO T\u00c1C C\u1ee4 TH\u1ec2 (OP-BASED) \u2014 KH\u00d4NG \u0110\u00c8 D\u1eee LI\u1ec6U CH\u00c9O\n    if (action === 'APPLY_OP') {\n      const auth = verifyAndRenewSession_(ss, payload.sessionToken);\n      if (!auth) {\n        return jsonResponse_({ ok: false, sessionExpired: true, error: 'Phi\u00ean \u0111\u0103ng nh\u1eadp \u0111\u00e3 h\u1ebft h\u1ea1n, vui l\u00f2ng \u0111\u0103ng nh\u1eadp l\u1ea1i.' }, callback);\n      }\n      const actor = auth.account;\n      const actorLabel = actor.displayName + ' (' + actor.username + ')';\n      const opType = String(payload.opType || '');\n      const opPayload = payload.opPayload || {};\n      const nowStr = new Date().toISOString();\n\n      const hasPermission = function(perm) {\n        return Boolean(actor.isSuperAdmin || (actor.permissions && actor.permissions[perm]));\n      };\n\n      // --- 4.1 Th\u00eam log \u0111i\u1ec3m ---\n      if (opType === 'ADD_LOG') {\n        const grp = String(opPayload.group || 'P');\n        const reqPerm = grp === 'R' ? 'addR' : (grp === 'D' ? 'addD' : 'addP');\n        if (!hasPermission(reqPerm)) {\n          return jsonResponse_({ ok: false, error: 'T\u00e0i kho\u1ea3n kh\u00f4ng c\u00f3 quy\u1ec1n nh\u1eadp \u0111i\u1ec3m nh\u00f3m ' + grp + '.' }, callback);\n        }\n        const logs = readPartition_(ss, 'logs') || [];\n        const newLog = opPayload.log;\n        if (!newLog || !newLog.id || !newLog.memberId || !(Number(newLog.points) > 0)) {\n          return jsonResponse_({ ok: false, error: 'D\u1eef li\u1ec7u phi\u1ebfu ghi nh\u1eadn \u0111i\u1ec3m kh\u00f4ng h\u1ee3p l\u1ec7.' }, callback);\n        }\n        if (!logs.some(function(x) { return x.id === newLog.id; })) {\n          logs.unshift(newLog);\n        }\n        writePartition_(ss, 'logs', logs, actorLabel, nowStr);\n        syncReadableLogsSheet_(ss, readPartition_(ss, 'members') || [], logs);\n        appendAuditLog_(ss, actorLabel, 'ADD_LOG', 'Nh\u00f3m ' + grp + ' | ' + (newLog.points) + '\u0111 | TV: ' + newLog.memberId + ' | ' + (newLog.note || ''));\n        maybeHourlyDriveBackup_(ss, nowStr, false);\n        const meta = getGlobalMeta_(ss);\n        return jsonResponse_({ ok: true, logs: logs, updatedAt: nowStr, version: meta.version, partVersions: meta.partVersions, partTimestamps: meta.partTimestamps }, callback);\n      }\n\n      // --- 4.2 X\u00f3a log \u0111i\u1ec3m ---\n      if (opType === 'DELETE_LOG') {\n        if (!hasPermission('deleteLogs')) {\n          return jsonResponse_({ ok: false, error: 'T\u00e0i kho\u1ea3n kh\u00f4ng c\u00f3 quy\u1ec1n x\u00f3a d\u00f2ng nh\u1eadt k\u00fd.' }, callback);\n        }\n        const logId = String(opPayload.logId || '');\n        const logs = readPartition_(ss, 'logs') || [];\n        const filtered = logs.filter(function(x) { return x.id !== logId; });\n        writePartition_(ss, 'logs', filtered, actorLabel, nowStr);\n        syncReadableLogsSheet_(ss, readPartition_(ss, 'members') || [], filtered);\n        appendAuditLog_(ss, actorLabel, 'DELETE_LOG', 'X\u00f3a log ID: ' + logId);\n        maybeHourlyDriveBackup_(ss, nowStr, false);\n        const meta = getGlobalMeta_(ss);\n        return jsonResponse_({ ok: true, logs: filtered, updatedAt: nowStr, version: meta.version, partVersions: meta.partVersions, partTimestamps: meta.partTimestamps }, callback);\n      }\n\n      // --- 4.3 Th\u00eam th\u00e0nh vi\u00ean m\u1edbi ---\n      if (opType === 'ADD_MEMBER') {\n        if (!hasPermission('manageMembers')) {\n          return jsonResponse_({ ok: false, error: 'T\u00e0i kho\u1ea3n kh\u00f4ng c\u00f3 quy\u1ec1n th\u00eam th\u00e0nh vi\u00ean.' }, callback);\n        }\n        const members = readPartition_(ss, 'members') || [];\n        const newMem = opPayload.member;\n        if (!newMem || !newMem.id || !newMem.name || !newMem.mssv) {\n          return jsonResponse_({ ok: false, error: 'Thi\u1ebfu h\u1ecd t\u00ean ho\u1eb7c MSSV th\u00e0nh vi\u00ean.' }, callback);\n        }\n        members.push(newMem);\n        writePartition_(ss, 'members', members, actorLabel, nowStr);\n\n        const curAccs = readPartition_(ss, 'accounts') || [];\n        const syncedAccs = syncMemberAccountsServer_(members, [], curAccs, false);\n        writePartition_(ss, 'accounts', syncedAccs, actorLabel, nowStr);\n        syncReadableMembersSheet_(ss, members);\n        appendAuditLog_(ss, actorLabel, 'ADD_MEMBER', 'Th\u00eam TV: ' + newMem.name + ' (' + newMem.mssv + ')');\n        maybeHourlyDriveBackup_(ss, nowStr, false);\n        const meta = getGlobalMeta_(ss);\n        return jsonResponse_({ ok: true, members: members, updatedAt: nowStr, version: meta.version, partVersions: meta.partVersions, partTimestamps: meta.partTimestamps }, callback);\n      }\n\n      // --- 4.4 C\u1eadp nh\u1eadt lo\u1ea1i / th\u00f4ng tin th\u00e0nh vi\u00ean ---\n      if (opType === 'UPDATE_MEMBER') {\n        if (!hasPermission('manageMembers')) {\n          return jsonResponse_({ ok: false, error: 'T\u00e0i kho\u1ea3n kh\u00f4ng c\u00f3 quy\u1ec1n c\u1eadp nh\u1eadt th\u00e0nh vi\u00ean.' }, callback);\n        }\n        const members = readPartition_(ss, 'members') || [];\n        const updatedMem = opPayload.member;\n        if (!updatedMem || !updatedMem.id) {\n          return jsonResponse_({ ok: false, error: 'Thi\u1ebfu ID th\u00e0nh vi\u00ean c\u1ea7n c\u1eadp nh\u1eadt.' }, callback);\n        }\n        const idx = members.findIndex(function(m) { return m.id === updatedMem.id; });\n        if (idx < 0) {\n          return jsonResponse_({ ok: false, error: 'Kh\u00f4ng t\u00ecm th\u1ea5y th\u00e0nh vi\u00ean tr\u00ean h\u1ec7 th\u1ed1ng.' }, callback);\n        }\n        members[idx] = updatedMem;\n        writePartition_(ss, 'members', members, actorLabel, nowStr);\n\n        const curAccs = readPartition_(ss, 'accounts') || [];\n        const syncedAccs = syncMemberAccountsServer_(members, [], curAccs, false);\n        writePartition_(ss, 'accounts', syncedAccs, actorLabel, nowStr);\n        syncReadableMembersSheet_(ss, members);\n        appendAuditLog_(ss, actorLabel, 'UPDATE_MEMBER', 'C\u1eadp nh\u1eadt TV ' + updatedMem.name + ' -> Lo\u1ea1i: ' + updatedMem.memberType);\n        maybeHourlyDriveBackup_(ss, nowStr, false);\n        const meta = getGlobalMeta_(ss);\n        return jsonResponse_({ ok: true, members: members, updatedAt: nowStr, version: meta.version, partVersions: meta.partVersions, partTimestamps: meta.partTimestamps }, callback);\n      }\n\n      // --- 4.5 L\u01b0u phi\u00ean \u0111i\u1ec3m danh & ghi logs t\u1ef1 \u0111\u1ed9ng ---\n      if (opType === 'SAVE_ATTENDANCE') {\n        if (!hasPermission('attendance')) {\n          return jsonResponse_({ ok: false, error: 'T\u00e0i kho\u1ea3n kh\u00f4ng c\u00f3 quy\u1ec1n \u0111i\u1ec3m danh.' }, callback);\n        }\n        const sessionObj = opPayload.session;\n        const addedLogs = Array.isArray(opPayload.addedLogs) ? opPayload.addedLogs : [];\n        if (!sessionObj || !sessionObj.id) {\n          return jsonResponse_({ ok: false, error: 'D\u1eef li\u1ec7u bu\u1ed5i \u0111i\u1ec3m danh kh\u00f4ng h\u1ee3p l\u1ec7.' }, callback);\n        }\n\n        const sessions = readPartition_(ss, 'attendanceSessions') || [];\n        // Ch\u1eb7n tr\u00f9ng bu\u1ed5i c\u00f9ng t\u00ean v\u00e0 ng\u00e0y (tr\u1eeb khi g\u1eedi forceDuplicate)\n        const isDup = sessions.some(function(s) {\n          return String(s.title || '').trim().toLowerCase() === String(sessionObj.title || '').trim().toLowerCase() &&\n                 String(s.date || '').trim() === String(sessionObj.date || '').trim();\n        });\n        if (isDup && !opPayload.allowDuplicate) {\n          return jsonResponse_({ ok: false, duplicateSession: true, error: '\u0110\u00e3 t\u1ed3n t\u1ea1i bu\u1ed5i \u0111i\u1ec3m danh \"' + sessionObj.title + '\" v\u00e0o ng\u00e0y ' + sessionObj.date + '.' }, callback);\n        }\n\n        sessions.unshift(sessionObj);\n        writePartition_(ss, 'attendanceSessions', sessions, actorLabel, nowStr);\n\n        let logs = readPartition_(ss, 'logs') || [];\n        if (addedLogs.length > 0) {\n          const existingIds = {};\n          logs.forEach(function(l) { existingIds[l.id] = true; });\n          const uniqueNew = addedLogs.filter(function(l) { return !existingIds[l.id]; });\n          logs = uniqueNew.concat(logs);\n          writePartition_(ss, 'logs', logs, actorLabel, nowStr);\n          syncReadableLogsSheet_(ss, readPartition_(ss, 'members') || [], logs);\n        }\n\n        appendAuditLog_(ss, actorLabel, 'SAVE_ATTENDANCE', '\u0110i\u1ec3m danh: ' + sessionObj.title + ' (' + sessionObj.date + ') | +' + addedLogs.length + ' log');\n        maybeHourlyDriveBackup_(ss, nowStr, true);\n        const meta = getGlobalMeta_(ss);\n        return jsonResponse_({\n          ok: true,\n          attendanceSessions: sessions,\n          logs: logs,\n          updatedAt: nowStr,\n          version: meta.version,\n          partVersions: meta.partVersions,\n          partTimestamps: meta.partTimestamps\n        }, callback);\n      }\n\n      // --- 4.5B S\u1eeda bu\u1ed5i \u0111i\u1ec3m danh \u0111\u00e3 l\u01b0u & t\u1ef1 \u0111\u1ed9ng \u0111\u1ed3ng b\u1ed9 l\u1ea1i log li\u00ean quan ---\n      if (opType === 'UPDATE_ATTENDANCE') {\n        if (!hasPermission('attendance')) {\n          return jsonResponse_({ ok: false, error: 'T\u00e0i kho\u1ea3n kh\u00f4ng c\u00f3 quy\u1ec1n s\u1eeda \u0111i\u1ec3m danh.' }, callback);\n        }\n        const sessionObj = opPayload.session;\n        const replacementLogs = Array.isArray(opPayload.replacementLogs) ? opPayload.replacementLogs : [];\n        if (!sessionObj || !sessionObj.id) {\n          return jsonResponse_({ ok: false, error: 'Thi\u1ebfu d\u1eef li\u1ec7u bu\u1ed5i \u0111i\u1ec3m danh c\u1ea7n s\u1eeda.' }, callback);\n        }\n\n        const sessions = readPartition_(ss, 'attendanceSessions') || [];\n        const idx = sessions.findIndex(function(s) { return s.id === sessionObj.id; });\n        if (idx < 0) {\n          return jsonResponse_({ ok: false, error: 'Kh\u00f4ng t\u00ecm th\u1ea5y bu\u1ed5i \u0111i\u1ec3m danh c\u1ea7n s\u1eeda tr\u00ean m\u00e1y ch\u1ee7.' }, callback);\n        }\n        const oldSession = sessions[idx];\n        const isDupOther = sessions.some(function(s, i) {\n          return i !== idx &&\n                 String(s.title || '').trim().toLowerCase() === String(sessionObj.title || '').trim().toLowerCase() &&\n                 String(s.date || '').trim() === String(sessionObj.date || '').trim();\n        });\n        if (isDupOther && !opPayload.allowDuplicate) {\n          return jsonResponse_({ ok: false, duplicateSession: true, error: '\u0110\u00e3 t\u1ed3n t\u1ea1i bu\u1ed5i \u0111i\u1ec3m danh kh\u00e1c c\u00f9ng t\u00ean \"' + sessionObj.title + '\" v\u00e0o ng\u00e0y ' + sessionObj.date + '.' }, callback);\n        }\n\n        sessions[idx] = sessionObj;\n        writePartition_(ss, 'attendanceSessions', sessions, actorLabel, nowStr);\n\n        let logs = readPartition_(ss, 'logs') || [];\n        logs = logs.filter(function(l) { return !isLogLinkedToAttendanceSession_(l, oldSession); });\n        if (replacementLogs.length > 0) {\n          logs = replacementLogs.concat(logs);\n        }\n        writePartition_(ss, 'logs', logs, actorLabel, nowStr);\n        syncReadableLogsSheet_(ss, readPartition_(ss, 'members') || [], logs);\n\n        appendAuditLog_(ss, actorLabel, 'UPDATE_ATTENDANCE', 'S\u1eeda \u0111i\u1ec3m danh: ' + sessionObj.title + ' (' + sessionObj.date + ') | ' + replacementLogs.length + ' log');\n        maybeHourlyDriveBackup_(ss, nowStr, true);\n        const meta = getGlobalMeta_(ss);\n        return jsonResponse_({\n          ok: true,\n          attendanceSessions: sessions,\n          logs: logs,\n          updatedAt: nowStr,\n          version: meta.version,\n          partVersions: meta.partVersions,\n          partTimestamps: meta.partTimestamps\n        }, callback);\n      }\n\n      // --- 4.5C X\u00f3a bu\u1ed5i \u0111i\u1ec3m danh \u0111\u00e3 l\u01b0u & t\u1ef1 \u0111\u1ed9ng x\u00f3a log li\u00ean quan ---\n      if (opType === 'DELETE_ATTENDANCE') {\n        if (!hasPermission('attendance')) {\n          return jsonResponse_({ ok: false, error: 'T\u00e0i kho\u1ea3n kh\u00f4ng c\u00f3 quy\u1ec1n x\u00f3a bu\u1ed5i \u0111i\u1ec3m danh.' }, callback);\n        }\n        const sessionId = String(opPayload.sessionId || '');\n        const sessions = readPartition_(ss, 'attendanceSessions') || [];\n        const oldSession = sessions.find(function(s) { return s.id === sessionId; });\n        if (!oldSession) {\n          return jsonResponse_({ ok: false, error: 'Kh\u00f4ng t\u00ecm th\u1ea5y bu\u1ed5i \u0111i\u1ec3m danh c\u1ea7n x\u00f3a.' }, callback);\n        }\n\n        const nextSessions = sessions.filter(function(s) { return s.id !== sessionId; });\n        writePartition_(ss, 'attendanceSessions', nextSessions, actorLabel, nowStr);\n\n        let logs = readPartition_(ss, 'logs') || [];\n        const beforeCount = logs.length;\n        logs = logs.filter(function(l) { return !isLogLinkedToAttendanceSession_(l, oldSession); });\n        writePartition_(ss, 'logs', logs, actorLabel, nowStr);\n        syncReadableLogsSheet_(ss, readPartition_(ss, 'members') || [], logs);\n\n        appendAuditLog_(ss, actorLabel, 'DELETE_ATTENDANCE', 'X\u00f3a \u0111i\u1ec3m danh: ' + oldSession.title + ' (' + oldSession.date + ') | X\u00f3a ' + (beforeCount - logs.length) + ' log li\u00ean quan');\n        maybeHourlyDriveBackup_(ss, nowStr, true);\n        const meta = getGlobalMeta_(ss);\n        return jsonResponse_({\n          ok: true,\n          attendanceSessions: nextSessions,\n          logs: logs,\n          updatedAt: nowStr,\n          version: meta.version,\n          partVersions: meta.partVersions,\n          partTimestamps: meta.partTimestamps\n        }, callback);\n      }\n\n      // --- 4.6 C\u1eadp nh\u1eadt c\u00e0i \u0111\u1eb7t ---\n      if (opType === 'UPDATE_SETTINGS') {\n        if (!hasPermission('manageSettings')) {\n          return jsonResponse_({ ok: false, error: 'T\u00e0i kho\u1ea3n kh\u00f4ng c\u00f3 quy\u1ec1n c\u1eadp nh\u1eadt c\u00e0i \u0111\u1eb7t h\u1ec7 th\u1ed1ng.' }, callback);\n        }\n        const curSettings = readPartition_(ss, 'settings') || {};\n        const nextSettings = Object.assign({}, curSettings, opPayload.settings || {});\n        writePartition_(ss, 'settings', nextSettings, actorLabel, nowStr);\n        appendAuditLog_(ss, actorLabel, 'UPDATE_SETTINGS', 'C\u1eadp nh\u1eadt c\u1ea5u h\u00ecnh h\u1ec7 th\u1ed1ng');\n        const meta = getGlobalMeta_(ss);\n        return jsonResponse_({ ok: true, settings: nextSettings, updatedAt: nowStr, version: meta.version, partVersions: meta.partVersions, partTimestamps: meta.partTimestamps }, callback);\n      }\n\n      // --- 4.7 Qu\u1ea3n l\u00fd t\u00e0i kho\u1ea3n (ch\u1ec9 quy\u1ec1n manageAccounts / Super Admin) ---\n      if (opType === 'MANAGE_ACCOUNTS') {\n        if (!hasPermission('manageAccounts')) {\n          return jsonResponse_({ ok: false, error: 'Ch\u1ec9 t\u00e0i kho\u1ea3n c\u00f3 quy\u1ec1n Qu\u1ea3n l\u00fd t\u00e0i kho\u1ea3n m\u1edbi \u0111\u01b0\u1ee3c thao t\u00e1c m\u1ee5c n\u00e0y.' }, callback);\n        }\n        const curAccs = readPartition_(ss, 'accounts') || [];\n        const curMems = readPartition_(ss, 'members') || [];\n        const updatedAccs = syncMemberAccountsServer_(curMems, opPayload.accounts || curAccs, curAccs, true);\n        writePartition_(ss, 'accounts', updatedAccs, actorLabel, nowStr);\n        appendAuditLog_(ss, actorLabel, 'MANAGE_ACCOUNTS', 'C\u1eadp nh\u1eadt danh s\u00e1ch t\u00e0i kho\u1ea3n/ph\u00e2n quy\u1ec1n (' + updatedAccs.length + ' TK)');\n        const meta = getGlobalMeta_(ss);\n        return jsonResponse_({\n          ok: true,\n          accounts: updatedAccs.map(stripSensitiveAccountFields_),\n          updatedAt: nowStr,\n          version: meta.version,\n          partVersions: meta.partVersions,\n          partTimestamps: meta.partTimestamps\n        }, callback);\n      }\n\n      return jsonResponse_({ ok: false, error: 'Thao t\u00e1c opType kh\u00f4ng \u0111\u01b0\u1ee3c h\u1ed7 tr\u1ee3: ' + opType }, callback);\n    }\n\n    // 5. \u0110\u1ea8Y PH\u00c2N V\u00d9NG C\u00d3 KI\u1ec2M TRA BASE VERSION & CH\u1ed0NG GHI \u0110\u00c8 B\u1ea4T TH\u01af\u1edcNG\n    if (action === 'PUSH_PARTITIONS' && payload.parts && typeof payload.parts === 'object') {\n      const auth = verifyAndRenewSession_(ss, payload.sessionToken);\n      if (!auth) {\n        return jsonResponse_({ ok: false, sessionExpired: true, error: 'Phi\u00ean \u0111\u0103ng nh\u1eadp \u0111\u00e3 h\u1ebft h\u1ea1n, vui l\u00f2ng \u0111\u0103ng nh\u1eadp l\u1ea1i.' }, callback);\n      }\n      const actor = auth.account;\n      const actorLabel = actor.displayName + ' (' + actor.username + ')';\n      const metaBefore = getGlobalMeta_(ss);\n      const clientBaseVer = (payload.clientBaseVersions && typeof payload.clientBaseVersions === 'object')\n        ? payload.clientBaseVersions\n        : ((payload.clientPartVersions && typeof payload.clientPartVersions === 'object') ? payload.clientPartVersions : {});\n      const incoming = payload.parts;\n\n      // Ki\u1ec3m tra baseVersion tr\u01b0\u1edbc khi ghi\n      if (!payload.forceOverwrite) {\n        const conflictParts = [];\n        Object.keys(incoming).forEach(function(p) {\n          const sVer = Number(metaBefore.partVersions[p]) || 0;\n          const cVer = Number(clientBaseVer[p]) || 0;\n          if (sVer > 0 && cVer > 0 && sVer !== cVer) {\n            conflictParts.push(p + ' (m\u00e1y b\u1ea1n v' + cVer + ' < server v' + sVer + ')');\n          }\n        });\n        if (conflictParts.length > 0) {\n          notifyBcnAlert_(ss, 'T\u1eeb ch\u1ed1i ghi \u0111\u00e8 do l\u1ec7ch phi\u00ean b\u1ea3n', actorLabel + ' c\u1ed1 ghi \u0111\u00e8 c\u00e1c ph\u00e2n v\u00f9ng c\u0169: ' + conflictParts.join(', '));\n          return jsonResponse_({\n            ok: false,\n            conflict: true,\n            conflictParts: conflictParts,\n            error: 'D\u1eef li\u1ec7u tr\u00ean m\u00e1y \u0111\u00e3 c\u0169 so v\u1edbi m\u00e1y ch\u1ee7 (' + conflictParts.join('; ') + '). H\u1ec7 th\u1ed1ng t\u1eeb ch\u1ed1i ghi \u0111\u00e8 \u0111\u1ec3 b\u1ea3o to\u00e0n d\u1eef li\u1ec7u m\u1edbi nh\u1ea5t.'\n          }, callback);\n        }\n      }\n\n      // Ki\u1ec3m tra b\u1ea5t th\u01b0\u1eddng d\u1eef li\u1ec7u tr\u01b0\u1edbc khi ghi\n      const partsToWrite = {};\n      for (const p of Object.keys(incoming)) {\n        if (p === 'accounts') {\n          if (!Boolean(actor.isSuperAdmin || (actor.permissions && actor.permissions.manageAccounts))) {\n            continue; // B\u1ecf qua n\u1ebfu kh\u00f4ng c\u00f3 quy\u1ec1n qu\u1ea3n l\u00fd t\u00e0i kho\u1ea3n\n          }\n        }\n        const check = validateAntiCorruption_(ss, p, incoming[p], Boolean(payload.allowBulkShrink));\n        if (!check.ok) {\n          notifyBcnAlert_(ss, 'Ch\u1eb7n ghi d\u1eef li\u1ec7u b\u1ea5t th\u01b0\u1eddng (' + p + ')', actorLabel + ': ' + check.reason);\n          return jsonResponse_({ ok: false, error: check.reason }, callback);\n        }\n        partsToWrite[p] = incoming[p];\n      }\n\n      const nowStr = new Date().toISOString();\n\n      if (Array.isArray(partsToWrite.members)) {\n        writePartition_(ss, 'members', partsToWrite.members, actorLabel, nowStr);\n        const latestAccounts = readPartition_(ss, 'accounts') || [];\n        const syncedAccounts = syncMemberAccountsServer_(partsToWrite.members, [], latestAccounts, false);\n        writePartition_(ss, 'accounts', syncedAccounts, actorLabel, nowStr);\n        syncReadableMembersSheet_(ss, partsToWrite.members);\n      }\n\n      if (Array.isArray(partsToWrite.accounts)) {\n        const latestAccounts = readPartition_(ss, 'accounts') || [];\n        const currentMembers = Array.isArray(partsToWrite.members) ? partsToWrite.members : (readPartition_(ss, 'members') || []);\n        const safeAccounts = syncMemberAccountsServer_(currentMembers, partsToWrite.accounts, latestAccounts, true);\n        writePartition_(ss, 'accounts', safeAccounts, actorLabel, nowStr);\n      }\n\n      if (Array.isArray(partsToWrite.logs)) {\n        writePartition_(ss, 'logs', partsToWrite.logs, actorLabel, nowStr);\n        const currentMembers = Array.isArray(partsToWrite.members) ? partsToWrite.members : (readPartition_(ss, 'members') || []);\n        syncReadableLogsSheet_(ss, currentMembers, partsToWrite.logs);\n      }\n\n      if (Array.isArray(partsToWrite.attendanceSessions)) {\n        writePartition_(ss, 'attendanceSessions', partsToWrite.attendanceSessions, actorLabel, nowStr);\n      }\n\n      if (partsToWrite.settings && typeof partsToWrite.settings === 'object') {\n        writePartition_(ss, 'settings', partsToWrite.settings, actorLabel, nowStr);\n      }\n\n      appendAuditLog_(ss, actorLabel, 'PUSH_PARTITIONS', 'C\u1eadp nh\u1eadt ph\u00e2n v\u00f9ng: ' + Object.keys(partsToWrite).join(', '));\n\n      const meta = getGlobalMeta_(ss);\n      let driveStatus = '';\n      if (payload.triggerBackup) {\n        driveStatus = backupPartitionedToDrive_(ss, nowStr);\n      }\n\n      return jsonResponse_({\n        ok: true,\n        updatedAt: nowStr,\n        version: meta.version,\n        partVersions: meta.partVersions,\n        partTimestamps: meta.partTimestamps,\n        driveBackup: driveStatus\n      }, callback);\n    }\n\n    // 6. \u0110\u1ea8Y TO\u00c0N B\u1ed8 D\u1eee LI\u1ec6U (CH\u1ec8 SUPER ADMIN & C\u00d3 KI\u1ec2M TRA B\u1ea4T TH\u01af\u1edcNG)\n    if (action === 'PUSH_STATE' && payload.data) {\n      const auth = verifyAndRenewSession_(ss, payload.sessionToken);\n      if (!auth) {\n        return jsonResponse_({ ok: false, sessionExpired: true, error: 'Phi\u00ean \u0111\u0103ng nh\u1eadp \u0111\u00e3 h\u1ebft h\u1ea1n.' }, callback);\n      }\n      const actor = auth.account;\n      if (!actor.isSuperAdmin) {\n        return jsonResponse_({ ok: false, error: 'Ch\u1ec9 Super Admin m\u1edbi \u0111\u01b0\u1ee3c ph\u00e9p \u0111\u1ed3ng b\u1ed9 to\u00e0n b\u1ed9 tr\u1ea1ng th\u00e1i.' }, callback);\n      }\n\n      const d = payload.data;\n      for (const p of ['members', 'logs']) {\n        const chk = validateAntiCorruption_(ss, p, d[p], Boolean(payload.allowBulkShrink));\n        if (!chk.ok) {\n          notifyBcnAlert_(ss, 'Ch\u1eb7n PUSH_STATE b\u1ea5t th\u01b0\u1eddng (' + p + ')', actor.displayName + ': ' + chk.reason);\n          return jsonResponse_({ ok: false, error: chk.reason }, callback);\n        }\n      }\n\n      const nowStr = new Date().toISOString();\n      const actorLabel = actor.displayName + ' (' + actor.username + ')';\n      const serverAccounts = readPartition_(ss, 'accounts') || [];\n      const mergedAccounts = syncMemberAccountsServer_(d.members || [], d.accounts || [], serverAccounts, true);\n\n      writePartition_(ss, 'members', d.members || [], actorLabel, nowStr);\n      writePartition_(ss, 'logs', d.logs || [], actorLabel, nowStr);\n      writePartition_(ss, 'attendanceSessions', d.attendanceSessions || [], actorLabel, nowStr);\n      writePartition_(ss, 'accounts', mergedAccounts, actorLabel, nowStr);\n      writePartition_(ss, 'settings', d.settings || {}, actorLabel, nowStr);\n\n      syncReadableMembersSheet_(ss, d.members || []);\n      syncReadableLogsSheet_(ss, d.members || [], d.logs || []);\n\n      appendAuditLog_(ss, actorLabel, 'PUSH_STATE', '\u0110\u1ed3ng b\u1ed9 to\u00e0n b\u1ed9 h\u1ec7 th\u1ed1ng');\n      const driveStatus = backupPartitionedToDrive_(ss, nowStr);\n      if (String(driveStatus).indexOf('ERR:') === 0) {\n        notifyBcnAlert_(ss, 'L\u1ed7i sao l\u01b0u Drive', driveStatus);\n      }\n\n      const meta = getGlobalMeta_(ss);\n      return jsonResponse_({\n        ok: true,\n        updatedAt: nowStr,\n        version: meta.version,\n        partVersions: meta.partVersions,\n        partTimestamps: meta.partTimestamps,\n        driveBackup: driveStatus\n      }, callback);\n    }\n\n    // 7. DANH S\u00c1CH SNAPSHOT & KH\u00d4I PH\u1ee4C T\u1eea DRIVE (CH\u1ec8 SUPER ADMIN)\n    if (action === 'LIST_BACKUPS' || action === 'RESTORE_BACKUP') {\n      const auth = verifyAndRenewSession_(ss, payload.sessionToken);\n      if (!auth || !auth.account.isSuperAdmin) {\n        return jsonResponse_({ ok: false, error: 'Ch\u1ec9 Super Admin m\u1edbi c\u00f3 quy\u1ec1n qu\u1ea3n l\u00fd/kh\u00f4i ph\u1ee5c b\u1ea3n sao l\u01b0u.' }, callback);\n      }\n      const settings = readPartition_(ss, 'settings') || {};\n      const folderId = extractDriveFolderId_(settings.driveFolderUrl || 'https://drive.google.com/drive/folders/1ZMyJBqv4sopBJVbElFvhfFi-g5JYn1xH');\n      if (!folderId) return jsonResponse_({ ok: false, error: 'Ch\u01b0a c\u1ea5u h\u00ecnh th\u01b0 m\u1ee5c Google Drive h\u1ee3p l\u1ec7.' }, callback);\n\n      const rootFolder = DriveApp.getFolderById(folderId);\n      if (action === 'LIST_BACKUPS') {\n        const list = [];\n        const subIter = rootFolder.getFolders();\n        while (subIter.hasNext()) {\n          const df = subIter.next();\n          const files = df.getFiles();\n          while (files.hasNext()) {\n            const fl = files.next();\n            if (fl.getName().endsWith('.json')) {\n              list.push({\n                id: fl.getId(),\n                folder: df.getName(),\n                name: fl.getName(),\n                updatedAt: fl.getLastUpdated().toISOString()\n              });\n            }\n          }\n        }\n        list.sort(function(a, b) { return b.updatedAt.localeCompare(a.updatedAt); });\n        return jsonResponse_({ ok: true, backups: list.slice(0, 50) }, callback);\n      }\n\n      if (action === 'RESTORE_BACKUP') {\n        const fileId = String(payload.fileId || '').trim();\n        if (!fileId) return jsonResponse_({ ok: false, error: 'Thi\u1ebfu fileId c\u1ea7n kh\u00f4i ph\u1ee5c.' }, callback);\n        const file = DriveApp.getFileById(fileId);\n        const parsed = JSON.parse(file.getBlob().getDataAsString('UTF-8'));\n        const bData = parsed.data || parsed;\n        if (!Array.isArray(bData.members) || !Array.isArray(bData.logs)) {\n          return jsonResponse_({ ok: false, error: 'File sao l\u01b0u kh\u00f4ng h\u1ee3p l\u1ec7.' }, callback);\n        }\n        const nowStr = new Date().toISOString();\n        const actorLabel = auth.account.displayName + ' (' + auth.account.username + ')';\n        const curAccs = readPartition_(ss, 'accounts') || [];\n        const restoredAccs = syncMemberAccountsServer_(bData.members, bData.accounts || [], curAccs, true);\n\n        writePartition_(ss, 'members', bData.members, actorLabel, nowStr);\n        writePartition_(ss, 'logs', bData.logs, actorLabel, nowStr);\n        writePartition_(ss, 'attendanceSessions', bData.attendanceSessions || [], actorLabel, nowStr);\n        writePartition_(ss, 'accounts', restoredAccs, actorLabel, nowStr);\n        writePartition_(ss, 'settings', bData.settings || settings, actorLabel, nowStr);\n\n        syncReadableMembersSheet_(ss, bData.members);\n        syncReadableLogsSheet_(ss, bData.members, bData.logs);\n        appendAuditLog_(ss, actorLabel, 'RESTORE_BACKUP', 'Kh\u00f4i ph\u1ee5c t\u1eeb file: ' + file.getName());\n        const meta = getGlobalMeta_(ss);\n        return jsonResponse_({\n          ok: true,\n          updatedAt: nowStr,\n          version: meta.version,\n          partVersions: meta.partVersions,\n          partTimestamps: meta.partTimestamps\n        }, callback);\n      }\n    }\n\n    return jsonResponse_({ ok: false, error: 'Y\u00eau c\u1ea7u kh\u00f4ng h\u1ee3p l\u1ec7 ho\u1eb7c thi\u1ebfu x\u00e1c th\u1ef1c.' }, callback);\n  } catch (err) {\n    return jsonResponse_({ ok: false, error: String(err) }, e && e.parameter && e.parameter.callback);\n  } finally {\n    try { lock.releaseLock(); } catch (e) {}\n  }\n}\n\nfunction isLogLinkedToAttendanceSession_(log, session) {\n  if (!log || !session) return false;\n  if (log.attendanceSessionId && session.id && String(log.attendanceSessionId) === String(session.id)) {\n    return true;\n  }\n  if (log.fromAttendance && String(log.date || '') === String(session.date || '')) {\n    const noteStr = String(log.note || '');\n    const titleStr = String(session.title || '').trim();\n    if (titleStr && noteStr.indexOf(titleStr) !== -1) {\n      return true;\n    }\n  }\n  return false;\n}\n\nfunction maybeHourlyDriveBackup_(ss, nowIso, forceNow) {\n  try {\n    const slotKey = 'CYD_V6_BKP_SLOT_' + Utilities.formatDate(new Date(), 'Asia/Ho_Chi_Minh', 'yyyy-MM-dd_HH');\n    const cache = CacheService.getScriptCache();\n    if (!forceNow && cache.get(slotKey)) {\n      return 'SKIPPED_RECENT';\n    }\n    const status = backupPartitionedToDrive_(ss, nowIso);\n    if (String(status).indexOf('OK:') === 0) {\n      cache.put(slotKey, '1', 600);\n    } else if (String(status).indexOf('ERR:') === 0) {\n      notifyBcnAlert_(ss, 'L\u1ed7i sao l\u01b0u Drive theo gi\u1edd', status);\n    }\n    return status;\n  } catch (e) {\n    return 'ERR:' + String(e);\n  }\n}\n\nfunction backupPartitionedToDrive_(ss, nowIso) {\n  const settings = readPartition_(ss, 'settings') || {};\n  const folderInput = (settings.driveFolderUrl && String(settings.driveFolderUrl).trim())\n    ? String(settings.driveFolderUrl).trim()\n    : 'https://drive.google.com/drive/folders/1ZMyJBqv4sopBJVbElFvhfFi-g5JYn1xH';\n\n  const fullData = {\n    members: readPartition_(ss, 'members') || [],\n    logs: readPartition_(ss, 'logs') || [],\n    attendanceSessions: readPartition_(ss, 'attendanceSessions') || [],\n    accounts: (readPartition_(ss, 'accounts') || []).map(stripSensitiveAccountFields_),\n    settings: settings\n  };\n  return backupDailyJsonToDrive_(folderInput, fullData, nowIso);\n}\n\nfunction extractDriveFolderId_(urlOrId) {\n  const str = String(urlOrId || '').trim();\n  if (!str) return '';\n  const m1 = str.match(/\\/folders\\/([a-zA-Z0-9_-]+)/);\n  if (m1 && m1[1]) return m1[1];\n  const m2 = str.match(/[?&]id=([a-zA-Z0-9_-]+)/);\n  if (m2 && m2[1]) return m2[1];\n  if (/^[a-zA-Z0-9_-]{15,}$/.test(str)) return str;\n  return '';\n}\n\nfunction backupDailyJsonToDrive_(folderUrlOrId, data, nowIso) {\n  try {\n    const folderId = extractDriveFolderId_(folderUrlOrId);\n    if (!folderId) return 'INVALID_FOLDER_URL';\n    const rootFolder = DriveApp.getFolderById(folderId);\n    const todayStr = Utilities.formatDate(new Date(), 'Asia/Ho_Chi_Minh', 'yyyy-MM-dd');\n\n    let dayFolder = null;\n    const subIter = rootFolder.getFoldersByName(todayStr);\n    if (subIter.hasNext()) {\n      dayFolder = subIter.next();\n    } else {\n      dayFolder = rootFolder.createFolder(todayStr);\n    }\n\n    const hourStr = Utilities.formatDate(new Date(), 'Asia/Ho_Chi_Minh', 'HH');\n    const backupPayload = {\n      app: 'CLB_CYD_Media_Points_System',\n      version: '6.1',\n      exportedAt: nowIso,\n      data: data\n    };\n    const prettyJson = JSON.stringify(backupPayload, null, 2);\n    const fileName = 'CYD_Media_Backup_' + todayStr + '_' + hourStr + 'h.json';\n\n    const fileIter = dayFolder.getFilesByName(fileName);\n    if (fileIter.hasNext()) {\n      const existingFile = fileIter.next();\n      existingFile.setContent(prettyJson);\n      while (fileIter.hasNext()) {\n        fileIter.next().setTrashed(true);\n      }\n    } else {\n      dayFolder.createFile(fileName, prettyJson, MimeType.PLAIN_TEXT);\n    }\n\n    const allSubs = rootFolder.getFolders();\n    const datedFolders = [];\n    while (allSubs.hasNext()) {\n      const f = allSubs.next();\n      const name = f.getName();\n      if (/^\\d{4}-\\d{2}-\\d{2}$/.test(name)) {\n        datedFolders.push({ name: name, folder: f });\n      }\n    }\n    datedFolders.sort(function(a, b) { return b.name.localeCompare(a.name); });\n    if (datedFolders.length > 7) {\n      for (let i = 7; i < datedFolders.length; i++) {\n        datedFolders[i].folder.setTrashed(true);\n      }\n    }\n    return 'OK:' + todayStr;\n  } catch (e) {\n    return 'ERR:' + String(e);\n  }\n}\n\nfunction getOrCreateSheet_(ss, name) {\n  let sh = ss.getSheetByName(name);\n  if (!sh) sh = ss.insertSheet(name);\n  return sh;\n}\n\nfunction syncReadableMembersSheet_(ss, members) {\n  const shMem = getOrCreateSheet_(ss, 'Thanh_Vien');\n  shMem.clearContents();\n  const memRows = [['ID', 'H\u1ecd v\u00e0 t\u00ean', 'MSSV', 'Ng\u00e0nh h\u1ecdc', 'N\u0103m', 'Ch\u1ee9c v\u1ee5', 'Lo\u1ea1i TV', '\u0110\u1ee7 \u0110K K', 'X\u00e9t \u0110TB']];\n  (members || []).forEach(function(m) {\n    memRows.push([m.id, m.name, String(m.mssv || ''), m.major, m.year, m.role, m.memberType, m.eligibleForK ? 'C\u00f3' : 'Kh\u00f4ng', m.inAveragePool ? 'C\u00f3' : 'Kh\u00f4ng']);\n  });\n  shMem.getRange(1, 1, memRows.length, memRows[0].length).setValues(memRows);\n  // \u0110\u1ecbnh d\u1ea1ng c\u1ed9t MSSV (c\u1ed9t C) l\u00e0 d\u1ea1ng text (@) \u0111\u1ec3 kh\u00f4ng bi\u1ebfn th\u00e0nh s\u1ed1\n  shMem.getRange(2, 3, Math.max(1, memRows.length - 1), 1).setNumberFormat('@');\n}\n\nfunction syncReadableLogsSheet_(ss, members, logs) {\n  const shLog = getOrCreateSheet_(ss, 'Nhat_Ky_Diem');\n  shLog.clearContents();\n  const memMap = {};\n  (members || []).forEach(function(m) { memMap[m.id] = m.name; });\n  const logRows = [['Ng\u00e0y', 'Th\u00e0nh vi\u00ean', 'Nh\u00f3m', 'M\u00e3 m\u1ee5c', 'S\u1ed1 \u0111i\u1ec3m', 'Th\u00e1ng', 'Ghi ch\u00fa / Minh ch\u1ee9ng', 'Ng\u01b0\u1eddi duy\u1ec7t']];\n  (logs || []).forEach(function(l) {\n    logRows.push([l.date, memMap[l.memberId] || l.memberId, l.group, l.code, (l.group === 'D' ? -1 : 1) * Number(l.points), l.month || '', l.note, l.approver]);\n  });\n  shLog.getRange(1, 1, logRows.length, logRows[0].length).setValues(logRows);\n}\n\nfunction jsonResponse_(obj, optCallback) {\n  const body = JSON.stringify(obj);\n  if (optCallback && /^[a-zA-Z0-9_$.]+$/.test(String(optCallback))) {\n    return ContentService.createTextOutput(String(optCallback) + '(' + body + ');')\n      .setMimeType(ContentService.MimeType.JAVASCRIPT);\n  }\n  return ContentService.createTextOutput(body).setMimeType(ContentService.MimeType.JSON);\n}\n";
+
+    let sessionTokenState = null; // { token, expiresAt, username }
+    let isDataStale = false;
+    let mySessionOpUndoStack = []; // Chỉ hoàn tác thao tác của chính phiên hiện tại
+
+    function loadNoelEffectAfterAuth() {
+      const el = document.getElementById('deferredNoelScript');
+      if (!el || el.getAttribute('data-loaded') === '1') return;
+      const sUrl = el.getAttribute('data-deferred-src');
+      if (!sUrl) return;
+      const sc = document.createElement('script');
+      sc.src = sUrl;
+      sc.defer = true;
+      document.body.appendChild(sc);
+      el.setAttribute('data-loaded', '1');
+    }
 
     function getDefaultMemberPassword(mssv) {
       const clean = String(mssv || '').trim();
@@ -2028,18 +2099,19 @@ function getDefaultSettings() {
       mList.forEach(m => {
         const mssv = String(m.mssv || '').trim().toUpperCase();
         if (!mssv) return;
-        const locked = isMemberLockedStatus(m.memberType || 'Chính thức');
+        const statusLocked = isMemberLockedStatus(m.memberType || 'Chính thức');
         let acc = accs.find(a => a.memberId === m.id || (!a.isSuperAdmin && String(a.username || '').trim().toUpperCase() === mssv));
         if (!acc) {
           accs.push({
             id: 'acc_mem_' + m.id,
             memberId: m.id,
             username: mssv,
-            password: getDefaultMemberPassword(mssv),
+            password: '',
             displayName: m.name || mssv,
             roleLabel: m.role || 'Thành viên CLB',
             isSuperAdmin: false,
-            active: !locked,
+            active: !statusLocked,
+            manualLocked: false,
             permissions: {
               addP: false, addR: false, addD: false,
               manageMembers: false, attendance: false, deleteLogs: false,
@@ -2051,68 +2123,94 @@ function getDefaultSettings() {
           acc.username = mssv;
           acc.displayName = m.name || acc.displayName;
           acc.roleLabel = m.role || acc.roleLabel || 'Thành viên CLB';
-          acc.active = !locked;
-          if (!acc.password) acc.password = getDefaultMemberPassword(mssv);
+          if (statusLocked) {
+            acc.active = false;
+          } else if (acc.manualLocked !== true) {
+            acc.active = true;
+          }
         }
       });
       return accs;
     }
 
-    function saveSessionCredentials(username, password) {
+    function saveSessionToken(tokenObj) {
+      if (!tokenObj || !tokenObj.token) return;
+      sessionTokenState = {
+        token: String(tokenObj.token),
+        expiresAt: Number(tokenObj.expiresAt) || (Date.now() + 3600 * 1000),
+        username: String(tokenObj.username || '')
+      };
       try {
-        sessionStorage.setItem(SESSION_AUTH_KEY, JSON.stringify({ username, password }));
+        sessionStorage.setItem(SESSION_TOKEN_KEY, JSON.stringify(sessionTokenState));
+        localStorage.removeItem(SESSION_TOKEN_KEY);
       } catch (e) {}
     }
 
-    function getSessionCredentials() {
-      try {
-        const raw = sessionStorage.getItem(SESSION_AUTH_KEY);
-        if (!raw) return null;
-        const parsed = JSON.parse(raw);
-        return (parsed && parsed.username && parsed.password) ? parsed : null;
-      } catch (e) {
-        return null;
+    function getSessionTokenData() {
+      if (sessionTokenState && sessionTokenState.token) {
+        if (Number(sessionTokenState.expiresAt) > Date.now()) return sessionTokenState;
       }
+      try {
+        const rawS = sessionStorage.getItem(SESSION_TOKEN_KEY);
+        if (rawS) {
+          const p = JSON.parse(rawS);
+          if (p && p.token && Number(p.expiresAt) > Date.now()) {
+            sessionTokenState = p;
+            return p;
+          }
+        }
+        const rawL = localStorage.getItem(SESSION_TOKEN_KEY);
+        if (rawL) {
+          const p = JSON.parse(rawL);
+          if (p && p.token && Number(p.expiresAt) > Date.now()) {
+            sessionTokenState = p;
+            sessionStorage.setItem(SESSION_TOKEN_KEY, JSON.stringify(p));
+            return p;
+          }
+        }
+      } catch (e) {}
+      return null;
     }
 
-    function clearSessionCredentials() {
-      try {
-        sessionStorage.removeItem(SESSION_AUTH_KEY);
-      } catch (e) {}
+
+    let sessionExpiryTimer = null;
+    function startSessionExpiryWatcher() {
+      if (sessionExpiryTimer) clearInterval(sessionExpiryTimer);
+      sessionExpiryTimer = setInterval(() => {
+        if (!appState.currentUser) return;
+        const tok = getSessionTokenData();
+        if (!tok || Number(tok.expiresAt) <= Date.now()) {
+          clearInterval(sessionExpiryTimer);
+          sessionExpiryTimer = null;
+          logoutUser();
+          showToast('Phiên đăng nhập 1 tiếng đã hết hạn, hệ thống đã tự đăng xuất.', 'info');
+        }
+      }, 15000);
+    }
+
+    function clearSessionToken() {
+      sessionTokenState = null;
+      try { sessionStorage.removeItem(SESSION_TOKEN_KEY); } catch (e) {}
+      try { localStorage.removeItem(SESSION_TOKEN_KEY); } catch (e) {}
     }
 
     function loadState() {
-      // Bảo mật mức 1: Không hiển thị dữ liệu nội bộ trước khi xác thực phiên đăng nhập
-      const sess = getSessionCredentials();
-      if (!sess) {
-        const defSet = getDefaultSettings();
-        try {
-          const rawBranding = localStorage.getItem(STORAGE_KEY);
-          if (rawBranding) {
-            const parsedB = JSON.parse(rawBranding);
-            if (parsedB && parsedB.settings) {
-              if (parsedB.settings.logoUrl) defSet.logoUrl = parsedB.settings.logoUrl;
-              if (parsedB.settings.logoSourceLabel) defSet.logoSourceLabel = parsedB.settings.logoSourceLabel;
-              if (parsedB.settings.primaryColor) defSet.primaryColor = parsedB.settings.primaryColor;
-              if (parsedB.settings.clubName) defSet.clubName = parsedB.settings.clubName;
-              if (parsedB.settings.subtitle) defSet.subtitle = parsedB.settings.subtitle;
-            }
-          }
-        } catch (e) {}
-        appState.members = [];
-        appState.logs = [];
-        appState.attendanceSessions = [];
-        appState.accounts = getDefaultAccounts();
-        appState.settings = defSet;
-        appState.currentUser = null;
-        return;
-      }
+      const tok = getSessionTokenData();
+      const defSet = getDefaultSettings();
       try {
         const raw = localStorage.getItem(STORAGE_KEY);
         if (raw) {
           const parsed = JSON.parse(raw);
-          if (Array.isArray(parsed.members) && Array.isArray(parsed.logs)) {
-            const defSet = getDefaultSettings();
+          if (parsed && parsed.settings) {
+            if (parsed.settings.logoUrl) defSet.logoUrl = parsed.settings.logoUrl;
+            if (parsed.settings.logoSourceLabel) defSet.logoSourceLabel = parsed.settings.logoSourceLabel;
+            if (parsed.settings.primaryColor) defSet.primaryColor = parsed.settings.primaryColor;
+            if (parsed.settings.clubName) defSet.clubName = parsed.settings.clubName;
+            if (parsed.settings.subtitle) defSet.subtitle = parsed.settings.subtitle;
+            if (parsed.settings.cloudApiUrl) defSet.cloudApiUrl = parsed.settings.cloudApiUrl;
+            if (parsed.settings.driveFolderUrl) defSet.driveFolderUrl = parsed.settings.driveFolderUrl;
+          }
+          if (tok && Array.isArray(parsed.members) && Array.isArray(parsed.logs)) {
             appState.members = parsed.members;
             appState.logs = parsed.logs;
             appState.attendanceSessions = Array.isArray(parsed.attendanceSessions) ? parsed.attendanceSessions : [];
@@ -2122,147 +2220,102 @@ function getDefaultSettings() {
               ...(parsed.settings || {}),
               categories: (parsed.settings && parsed.settings.categories) ? parsed.settings.categories : defSet.categories,
               rules: (parsed.settings && Array.isArray(parsed.settings.rules)) ? parsed.settings.rules : defSet.rules,
-              uiLabels: { ...getDefaultUiLabels(), ...((parsed.settings && parsed.settings.uiLabels) || {}) },
-              driveFolderUrl: (parsed.settings && parsed.settings.driveFolderUrl && String(parsed.settings.driveFolderUrl).trim())
-                ? String(parsed.settings.driveFolderUrl).trim()
-                : DEFAULT_DRIVE_FOLDER_URL
+              uiLabels: { ...getDefaultUiLabels(), ...((parsed.settings && parsed.settings.uiLabels) || {}) }
             };
+            if (parsed.partVersions && typeof parsed.partVersions === 'object') {
+              lastKnownPartVersions = parsed.partVersions;
+            }
+            if (parsed.updatedAt) {
+              lastKnownCloudTimestamp = String(parsed.updatedAt);
+            }
             const matched = appState.accounts.find(a =>
-              String(a.username || '').toLowerCase() === String(sess.username).toLowerCase() &&
-              a.password === sess.password &&
+              String(a.username || '').toLowerCase() === String(tok.username || '').toLowerCase() &&
               a.active !== false
             );
             if (matched) {
               appState.currentUser = matched;
-              lastCommittedSnapshot = getSerializableAppData();
               return;
             }
           }
         }
       } catch (e) {
-        console.warn('Lỗi đọc dữ liệu phiên cục bộ.', e);
+        console.warn('Lỗi đọc dữ liệu cục bộ:', e);
       }
-      // Nếu chưa có cache cục bộ nhưng có session, sẽ xác thực lại qua Cloud ở initApp
+
       appState.members = [];
       appState.logs = [];
       appState.attendanceSessions = [];
       appState.accounts = getDefaultAccounts();
-      appState.settings = getDefaultSettings();
+      appState.settings = defSet;
       appState.currentUser = null;
-    }
-
-    let globalUndoStack = [];
-    let globalRedoStack = [];
-    let lastCommittedSnapshot = '';
-
-    function getSerializableAppData() {
-      return JSON.stringify({
-        members: appState.members,
-        logs: appState.logs,
-        attendanceSessions: appState.attendanceSessions,
-        accounts: appState.accounts,
-        settings: appState.settings
-      });
     }
 
     function updateGlobalUndoRedoUI() {
       const btnUndo = document.getElementById('btnGlobalUndo');
       const btnRedo = document.getElementById('btnGlobalRedo');
       if (btnUndo) {
-        btnUndo.disabled = globalUndoStack.length === 0;
-        btnUndo.title = globalUndoStack.length > 0
-          ? `Hoàn tác (Undo) — còn ${globalUndoStack.length} bước`
-          : 'Chưa có thao tác nào để hoàn tác';
+        btnUndo.disabled = mySessionOpUndoStack.length === 0;
+        btnUndo.title = mySessionOpUndoStack.length > 0
+          ? `Hoàn tác thao tác của bạn (${mySessionOpUndoStack.length})`
+          : 'Chưa có thao tác nào của bạn để hoàn tác';
       }
       if (btnRedo) {
-        btnRedo.disabled = globalRedoStack.length === 0;
-        btnRedo.title = globalRedoStack.length > 0
-          ? `Làm lại (Redo) — còn ${globalRedoStack.length} bước`
-          : 'Chưa có thao tác nào để làm lại';
+        btnRedo.disabled = true;
+        btnRedo.title = 'Chỉ hoàn tác từng thao tác của chính bạn';
       }
     }
 
-    function applySnapshotJson(snapshotStr) {
-      try {
-        const data = JSON.parse(snapshotStr);
-        const defSet = getDefaultSettings();
-        appState.members = Array.isArray(data.members) ? data.members : [];
-        appState.logs = Array.isArray(data.logs) ? data.logs : [];
-        appState.attendanceSessions = Array.isArray(data.attendanceSessions) ? data.attendanceSessions : [];
-        appState.accounts = (Array.isArray(data.accounts) && data.accounts.length > 0) ? data.accounts : getDefaultAccounts();
-        appState.settings = {
-          ...defSet,
-          ...(data.settings || {}),
-          categories: (data.settings && data.settings.categories) ? data.settings.categories : defSet.categories,
-          rules: (data.settings && Array.isArray(data.settings.rules)) ? data.settings.rules : defSet.rules,
-          uiLabels: { ...getDefaultUiLabels(), ...((data.settings && data.settings.uiLabels) || {}) }
-        };
-        if (appState.currentUser) {
-          const refreshed = appState.accounts.find(a => a.id === appState.currentUser.id || a.username === appState.currentUser.username);
-          if (refreshed && refreshed.active !== false) appState.currentUser = refreshed;
+    // Hoàn tác đúng thao tác của chính phiên hiện tại (không khôi phục snapshot của người khác)
+    async function performGlobalUndo() {
+      if (!appState.currentUser || mySessionOpUndoStack.length === 0) return;
+      const lastOp = mySessionOpUndoStack.pop();
+      updateGlobalUndoRedoUI();
+
+      if (lastOp.type === 'ADD_LOG') {
+        appState.logs = appState.logs.filter(l => l.id !== lastOp.logId);
+        saveState(true, false);
+        await applyServerOperation('DELETE_LOG', { logId: lastOp.logId });
+        showToast('↶ Đã hoàn tác lượt ghi điểm của bạn!', 'info');
+      } else if (lastOp.type === 'DELETE_LOG' && lastOp.deletedLog) {
+        appState.logs.unshift(lastOp.deletedLog);
+        saveState(true, false);
+        await applyServerOperation('ADD_LOG', { group: lastOp.deletedLog.group, log: lastOp.deletedLog });
+        showToast('↶ Đã khôi phục dòng nhật ký vừa xóa!', 'info');
+      } else if (lastOp.type === 'UPDATE_MEMBER' && lastOp.prevMember) {
+        const idx = appState.members.findIndex(m => m.id === lastOp.prevMember.id);
+        if (idx >= 0) {
+          appState.members[idx] = lastOp.prevMember;
+          saveState(true, false);
+          await applyServerOperation('UPDATE_MEMBER', { member: lastOp.prevMember });
+          showToast('↶ Đã hoàn tác cập nhật thành viên của bạn!', 'info');
         }
-        return true;
-      } catch (e) {
-        console.error('Lỗi khôi phục snapshot Undo/Redo:', e);
-        return false;
       }
-    }
-
-    function refreshAllViewsAfterUndoRedo() {
-      applyThemeAndBranding();
       populateLogMemberFilter();
       renderRanking();
       renderLogs();
-      renderRulesTab();
-      updateAuthUI();
-      updateGlobalUndoRedoUI();
-    }
-
-    function performGlobalUndo() {
-      if (!appState.currentUser || globalUndoStack.length === 0) return;
-      const currentStr = getSerializableAppData();
-      const prevStr = globalUndoStack.pop();
-      globalRedoStack.push(currentStr);
-      if (globalRedoStack.length > 25) globalRedoStack.shift();
-
-      if (applySnapshotJson(prevStr)) {
-        lastCommittedSnapshot = prevStr;
-        saveState(false, false);
-        refreshAllViewsAfterUndoRedo();
-        showToast('↶ Đã hoàn tác thao tác gần nhất!', 'info');
-      }
+      if (appState.activeTab === 'members') renderMembersTab();
     }
 
     function performGlobalRedo() {
-      if (!appState.currentUser || globalRedoStack.length === 0) return;
-      const currentStr = getSerializableAppData();
-      const nextStr = globalRedoStack.pop();
-      globalUndoStack.push(currentStr);
-      if (globalUndoStack.length > 25) globalUndoStack.shift();
-
-      if (applySnapshotJson(nextStr)) {
-        lastCommittedSnapshot = nextStr;
-        saveState(false, false);
-        refreshAllViewsAfterUndoRedo();
-        showToast('↷ Đã làm lại thao tác vừa hoàn tác!', 'success');
-      }
+      showToast('Vui lòng thao tác lại trực tiếp để đảm bảo đồng bộ.', 'info');
     }
 
-    function saveState(skipCloudPush = false, recordUndo = true) {
+    function saveState(skipCloudPush = false, recordUndo = false) {
       if (Array.isArray(appState.members) && appState.members.length > 0) {
         appState.accounts = syncMemberAccounts(appState.members, appState.accounts);
       }
-      const currentStr = getSerializableAppData();
-      if (recordUndo && !skipCloudPush && appState.currentUser && lastCommittedSnapshot && currentStr !== lastCommittedSnapshot) {
-        globalUndoStack.push(lastCommittedSnapshot);
-        if (globalUndoStack.length > 25) globalUndoStack.shift();
-        globalRedoStack = [];
-      }
-      lastCommittedSnapshot = currentStr;
       updateGlobalUndoRedoUI();
 
       try {
-        localStorage.setItem(STORAGE_KEY, currentStr);
+        localStorage.setItem(STORAGE_KEY, JSON.stringify({
+          members: appState.members,
+          logs: appState.logs,
+          attendanceSessions: appState.attendanceSessions,
+          accounts: appState.accounts,
+          settings: appState.settings,
+          partVersions: lastKnownPartVersions,
+          updatedAt: lastKnownCloudTimestamp
+        }));
       } catch (e) {
         showToast('Bộ nhớ trình duyệt đầy, không thể lưu dữ liệu quá lớn.', 'error');
       }
@@ -2272,7 +2325,7 @@ function getDefaultSettings() {
     }
 
     // =========================================================================
-    // 3. HỆ THỐNG PHÂN QUYỀN (RBAC)
+    // 3. HỆ THỐNG PHÂN QUYỀN & ĐĂNG NHẬP TOKEN (V6)
     // =========================================================================
     function hasPerm(permKey) {
       const u = appState.currentUser;
@@ -2340,7 +2393,6 @@ function getDefaultSettings() {
     }
 
     function closeLoginModal() {
-      // Chỉ cho phép đóng cổng đăng nhập khi đã đăng nhập thành công
       if (!appState.currentUser) return;
       const modal = document.getElementById('loginModal');
       if (!modal) return;
@@ -2349,7 +2401,8 @@ function getDefaultSettings() {
       showGateError('');
     }
 
-    function applyCloudPayloadAfterAuth(payloadData, incomingTs, username, password) {
+    function applyCloudPayloadAfterAuth(json) {
+      const payloadData = json.data || {};
       const defSet = getDefaultSettings();
       const currentUrl = getCloudApiUrl();
       const resolvedDriveUrl = (payloadData.settings && payloadData.settings.driveFolderUrl && String(payloadData.settings.driveFolderUrl).trim())
@@ -2359,7 +2412,9 @@ function getDefaultSettings() {
       appState.members = Array.isArray(payloadData.members) ? payloadData.members : [];
       appState.logs = Array.isArray(payloadData.logs) ? payloadData.logs : [];
       appState.attendanceSessions = Array.isArray(payloadData.attendanceSessions) ? payloadData.attendanceSessions : [];
-      const rawAccs = (Array.isArray(payloadData.accounts) && payloadData.accounts.length > 0) ? payloadData.accounts : getDefaultAccounts();
+      const rawAccs = (Array.isArray(payloadData.accounts) && payloadData.accounts.length > 0)
+        ? payloadData.accounts
+        : (json.user ? [json.user] : getDefaultAccounts());
       appState.accounts = syncMemberAccounts(appState.members, rawAccs);
       appState.settings = {
         ...defSet,
@@ -2371,30 +2426,37 @@ function getDefaultSettings() {
         driveFolderUrl: resolvedDriveUrl
       };
 
-      const matched = appState.accounts.find(a =>
-        String(a.username || '').toLowerCase() === String(username).toLowerCase() &&
-        a.password === password
-      );
-      if (!matched) return { ok: false, error: 'Tài khoản hoặc mật khẩu không chính xác.' };
-      if (matched.active === false) return { ok: false, error: 'Tài khoản đã bị khóa do Rời CLB hoặc Đình chỉ.' };
+      if (json.updatedAt) lastKnownCloudTimestamp = String(json.updatedAt);
+      if (json.partVersions && typeof json.partVersions === 'object') lastKnownPartVersions = json.partVersions;
 
-      appState.currentUser = matched;
-      if (incomingTs) lastKnownCloudTimestamp = String(incomingTs);
-      saveSessionCredentials(matched.username, password);
-      lastCommittedSnapshot = getSerializableAppData();
+      const userObj = json.user || appState.accounts.find(a => String(a.username || '').toLowerCase() === String(sessionTokenState.username || '').toLowerCase());
+      if (!userObj || userObj.active === false) {
+        return { ok: false, error: 'Tài khoản không hợp lệ hoặc đã bị khóa.' };
+      }
+
+      appState.currentUser = userObj;
+      isDataStale = false;
+      refreshBaselinePartHashes();
       saveState(true, false);
-      return { ok: true, user: matched };
+      loadNoelEffectAfterAuth();
+      return { ok: true, user: userObj, mustChangePassword: Boolean(json.mustChangePassword) };
     }
 
     function handleLoginSubmit(e) {
       e.preventDefault();
       const u = document.getElementById('loginUsername').value.trim();
       const p = document.getElementById('loginPassword').value.trim();
-      attemptLogin(u, p);
+      attemptLogin(u, p, false, true);
     }
 
-    async function attemptLogin(username, password, silent = false) {
+    async function attemptLogin(username, password, silent = false, trustOfficeDevice = false) {
       if (!username || !password) return false;
+      const url = getCloudApiUrl();
+      if (!url) {
+        if (!silent) showGateError('Chưa cấu hình địa chỉ máy chủ Apps Script để xác thực.');
+        return false;
+      }
+
       const btn = document.getElementById('btnLoginSubmit');
       if (btn) {
         btn.disabled = true;
@@ -2402,93 +2464,40 @@ function getDefaultSettings() {
       }
       showGateError('');
 
-      const url = getCloudApiUrl();
-      if (url) {
-        try {
-          const res = await fetch(url, {
-            method: 'POST',
-            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-            body: JSON.stringify({
-              action: 'LOGIN_AND_FETCH',
-              username: username,
-              password: password
-            })
-          });
-          const json = await res.json();
-          if (json && json.ok && json.empty) {
-            // Sheet chưa có dữ liệu: khởi tạo dữ liệu mẫu cục bộ và kiểm tra tài khoản mặc định
-            const seed = getSeedData();
-            seed.accounts = syncMemberAccounts(seed.members, seed.accounts);
-            const applied = applyCloudPayloadAfterAuth(seed, '', username, password);
-            if (!applied.ok) {
-              if (!silent) showGateError(applied.error);
-              return false;
-            }
-          } else if (json && json.ok && json.data) {
-            const applied = applyCloudPayloadAfterAuth(json.data, json.updatedAt, username, password);
-            if (!applied.ok) {
-              if (!silent) showGateError(applied.error);
-              return false;
-            }
-          } else {
-            const errMsg = (json && json.error) ? json.error : 'Tài khoản hoặc mật khẩu không chính xác.';
-            if (!silent) showGateError(errMsg);
-            return false;
-          }
-
-          closeLoginModal();
-          applyThemeAndBranding();
-          populateLogMemberFilter();
-          updateAuthUI();
-          renderRanking();
-          renderLogs();
-          renderRulesTab();
-          switchTab('ranking');
-          if (!silent) showToast(`Xin chào ${appState.currentUser.displayName}!`, 'success');
-          return true;
-        } catch (err) {
-          console.warn('Lỗi xác thực Cloud, chuyển sang kiểm tra dữ liệu cục bộ:', err);
-        } finally {
-          if (btn) {
-            btn.disabled = false;
-            btn.textContent = 'Tiếp tục';
-          }
-        }
-      }
-
-      // Fallback cục bộ khi ngoại tuyến
-      if (btn) {
-        btn.disabled = false;
-        btn.textContent = 'Tiếp tục';
-      }
       try {
-        const raw = localStorage.getItem(STORAGE_KEY);
-        if (raw) {
-          const parsed = JSON.parse(raw);
-          const applied = applyCloudPayloadAfterAuth(parsed, '', username, password);
-          if (applied.ok) {
-            closeLoginModal();
-            applyThemeAndBranding();
-            populateLogMemberFilter();
-            updateAuthUI();
-            renderRanking();
-            renderLogs();
-            renderRulesTab();
-            switchTab('ranking');
-            if (!silent) showToast(`Xin chào ${appState.currentUser.displayName}!`, 'success');
-            return true;
-          } else {
-            if (!silent) showGateError(applied.error);
-            return false;
-          }
+        const res = await fetch(url, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({
+            action: 'LOGIN_AND_FETCH',
+            username: username,
+            password: password,
+            trustOfficeDevice: trustOfficeDevice
+          })
+        });
+        const json = await res.json();
+        if (!json || !json.ok || json.empty || !json.sessionToken) {
+          const errMsg = (json && json.error) ? json.error : 'Tài khoản hoặc mật khẩu không chính xác.';
+          if (!silent) showGateError(errMsg);
+          return false;
         }
-      } catch (e) {}
 
-      const seed = getSeedData();
-      seed.accounts = syncMemberAccounts(seed.members, seed.accounts);
-      const appliedSeed = applyCloudPayloadAfterAuth(seed, '', username, password);
-      if (appliedSeed.ok) {
-        closeLoginModal();
+        saveSessionToken({
+          token: json.sessionToken,
+          expiresAt: json.expiresAt,
+          username: json.user ? json.user.username : username,
+          trustOfficeDevice: trustOfficeDevice
+        });
+
+        const applied = applyCloudPayloadAfterAuth(json);
+        if (!applied.ok) {
+          clearSessionToken();
+          if (!silent) showGateError(applied.error);
+          return false;
+        }
+
+        startSessionExpiryWatcher();
+      closeLoginModal();
         applyThemeAndBranding();
         populateLogMemberFilter();
         updateAuthUI();
@@ -2496,11 +2505,23 @@ function getDefaultSettings() {
         renderLogs();
         renderRulesTab();
         switchTab('ranking');
-        if (!silent) showToast(`Xin chào ${appState.currentUser.displayName}!`, 'success');
+        if (!silent) {
+          showToast(`Xin chào ${appState.currentUser.displayName}!`, 'success');
+          if (applied.mustChangePassword) {
+            showToast('Bạn đang dùng mật khẩu mặc định, nên đổi mật khẩu cá nhân để bảo mật hơn.', 'info');
+          }
+        }
         return true;
+      } catch (err) {
+        console.warn('Lỗi xác thực đăng nhập:', err);
+        if (!silent) showGateError('Không thể kết nối máy chủ xác thực. Vui lòng kiểm tra mạng.');
+        return false;
+      } finally {
+        if (btn) {
+          btn.disabled = false;
+          btn.textContent = 'Tiếp tục';
+        }
       }
-      if (!silent) showGateError('Tài khoản hoặc mật khẩu không chính xác.');
-      return false;
     }
 
     function openChangePasswordModal() {
@@ -2525,17 +2546,14 @@ function getDefaultSettings() {
     async function handleChangePasswordSubmit(e) {
       e.preventDefault();
       const u = appState.currentUser;
-      if (!u) return;
+      const tok = getSessionTokenData();
+      if (!u || !tok) return;
       const oldPwd = document.getElementById('cpOldPassword').value.trim();
       const newPwd = document.getElementById('cpNewPassword').value.trim();
       const confirmPwd = document.getElementById('cpConfirmPassword').value.trim();
 
-      if (oldPwd !== u.password) {
-        showToast('Mật khẩu hiện tại không chính xác.', 'error');
-        return;
-      }
-      if (!newPwd || newPwd.length < 3) {
-        showToast('Mật khẩu mới phải có ít nhất 3 ký tự.', 'error');
+      if (!oldPwd || newPwd.length < 4) {
+        showToast('Mật khẩu mới phải có ít nhất 4 ký tự.', 'error');
         return;
       }
       if (newPwd !== confirmPwd) {
@@ -2543,52 +2561,50 @@ function getDefaultSettings() {
         return;
       }
 
-      const acc = appState.accounts.find(a => a.id === u.id || String(a.username).toLowerCase() === String(u.username).toLowerCase());
-      if (!acc) return;
-
       const url = getCloudApiUrl();
-      if (url) {
-        showToast('Đang cập nhật mật khẩu mới lên hệ thống...', 'info');
-        try {
-          const res = await fetch(url, {
-            method: 'POST',
-            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-            body: JSON.stringify({
-              action: 'CHANGE_PASSWORD',
-              username: u.username,
-              oldPassword: oldPwd,
-              newPassword: newPwd
-            })
-          });
-          const json = await res.json();
-          if (!json || !json.ok) {
-            showToast((json && json.error) || 'Không thể đổi mật khẩu trên máy chủ.', 'error');
-            return;
-          }
-          if (json.updatedAt) lastKnownCloudTimestamp = String(json.updatedAt);
-        } catch (err) {
-          showToast('Lỗi kết nối máy chủ khi đổi mật khẩu.', 'error');
+      if (!url) {
+        showToast('Chưa có kết nối máy chủ để đổi mật khẩu.', 'error');
+        return;
+      }
+
+      showToast('Đang cập nhật mật khẩu mới...', 'info');
+      try {
+        const res = await fetch(url, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({
+            action: 'CHANGE_PASSWORD',
+            sessionToken: tok.token,
+            username: u.username,
+            oldPassword: oldPwd,
+            newPassword: newPwd
+          })
+        });
+        const json = await res.json();
+        if (!json || !json.ok) {
+          if (json && json.sessionExpired) logoutUser();
+          showToast((json && json.error) || 'Không thể đổi mật khẩu.', 'error');
           return;
         }
+        if (json.updatedAt) lastKnownCloudTimestamp = String(json.updatedAt);
+        if (json.partVersions) lastKnownPartVersions = json.partVersions;
+        saveState(true, false);
+        closeChangePasswordModal();
+        showToast('Đã đổi mật khẩu an toàn thành công!', 'success');
+      } catch (err) {
+        showToast('Lỗi kết nối khi đổi mật khẩu.', 'error');
       }
-
-      acc.password = newPwd;
-      appState.currentUser = acc;
-      saveSessionCredentials(acc.username, newPwd);
-      saveState(true, false);
-      if (appState.activeTab === 'settings' && appState.activeSettingsSubtab === 'accounts') {
-        renderAccountsManager();
-      }
-      closeChangePasswordModal();
-      showToast('Đã đổi mật khẩu thành công!', 'success');
     }
 
     function logoutUser() {
       const keepLogo = appState.settings ? appState.settings.logoUrl : '';
-      const keepColor = appState.settings ? appState.settings.primaryColor : '#0f766e';
-      const keepName = appState.settings ? appState.settings.clubName : 'CLB CYD Media';
+      const keepColor = appState.settings ? appState.settings.primaryColor : '#000000';
+      const keepName = appState.settings ? appState.settings.clubName : 'CYD Media';
       const keepSub = appState.settings ? appState.settings.subtitle : '';
-      clearSessionCredentials();
+      const keepApi = getCloudApiUrl();
+      const keepDrive = getDriveFolderUrl();
+      clearSessionToken();
+      mySessionOpUndoStack = [];
       appState.currentUser = null;
       appState.members = [];
       appState.logs = [];
@@ -2599,10 +2615,13 @@ function getDefaultSettings() {
         logoUrl: keepLogo,
         primaryColor: keepColor,
         clubName: keepName,
-        subtitle: keepSub
+        subtitle: keepSub,
+        cloudApiUrl: keepApi,
+        driveFolderUrl: keepDrive
       };
-      globalUndoStack = [];
-      globalRedoStack = [];
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify({ settings: appState.settings }));
+      } catch (e) {}
       applyThemeAndBranding();
       updateAuthUI();
       renderRanking();
@@ -2651,11 +2670,9 @@ function getDefaultSettings() {
         `;
       }
 
-      // Hiện/ẩn nhóm nút Hoàn tác / Làm lại khi đã đăng nhập
       toggleEl('headerUndoRedoGroup', Boolean(u));
       updateGlobalUndoRedoUI();
 
-      // Hiện/ẩn các tab bảo mật theo đúng phân quyền
       toggleEl('tab-btn-scoring', canAccessScoring());
       toggleEl('tab-btn-members', hasPerm('manageMembers'));
       toggleEl('tab-btn-attendance', hasPerm('attendance'));
@@ -2678,7 +2695,6 @@ function getDefaultSettings() {
       if (show) el.classList.remove('hidden');
       else el.classList.add('hidden');
     }
-
     // =========================================================================
     // 4. THEME & BRANDING ĐỘNG
     // =========================================================================
@@ -3686,10 +3702,16 @@ function getDefaultSettings() {
 
     function deleteLogEntry(logId) {
       if (!hasPerm('deleteLogs')) return;
+      const target = appState.logs.find(l => l.id === logId);
       appState.logs = appState.logs.filter(l => l.id !== logId);
-      saveState();
+      if (target) {
+        mySessionOpUndoStack.push({ type: 'DELETE_LOG', deletedLog: target });
+        if (mySessionOpUndoStack.length > 20) mySessionOpUndoStack.shift();
+      }
+      saveState(true, false);
       renderLogs();
       renderRanking();
+      applyServerOperation('DELETE_LOG', { logId });
       showToast('Đã xóa dòng nhật ký và tính lại tổng điểm.', 'info');
     }
 
@@ -3906,13 +3928,17 @@ function getDefaultSettings() {
       }
 
       const nowTs = Date.now();
-      appState.logs.unshift({
+      const createdLog = {
         id: 'log_' + nowTs,
         createdAt: nowTs,
         memberId, group, code, points, date, month, note,
         approver: appState.currentUser ? appState.currentUser.displayName : 'Admin01'
-      });
-      saveState();
+      };
+      appState.logs.unshift(createdLog);
+      mySessionOpUndoStack.push({ type: 'ADD_LOG', logId: createdLog.id });
+      if (mySessionOpUndoStack.length > 20) mySessionOpUndoStack.shift();
+      saveState(true, false);
+      applyServerOperation('ADD_LOG', { group, log: createdLog });
 
       document.getElementById('entryNote').value = '';
       renderRanking();
@@ -4014,7 +4040,7 @@ function getDefaultSettings() {
 
       if (!name || !mssv) return;
 
-      appState.members.push({
+      const newMemObj = {
         id: 'm_' + Date.now(),
         name, mssv, major, year, role, memberType, eligibleForK, inAveragePool,
         statusHistory: [{
@@ -4022,8 +4048,10 @@ function getDefaultSettings() {
           date: new Date().toISOString().split('T')[0],
           reason: `Khởi tạo hồ sơ thành viên (${appState.currentUser ? appState.currentUser.displayName : 'Admin'})`
         }]
-      });
-      saveState();
+      };
+      appState.members.push(newMemObj);
+      saveState(true, false);
+      applyServerOperation('ADD_MEMBER', { member: newMemObj });
 
       document.getElementById('memName').value = '';
       document.getElementById('memMssv').value = '';
@@ -4059,6 +4087,7 @@ function getDefaultSettings() {
 
       const m = appState.members.find(x => x.id === memberId);
       if (!m || !reason) return;
+      const prevMemberSnapshot = JSON.parse(JSON.stringify(m));
 
       const oldName = m.name || '';
       const oldMssv = m.mssv || '';
@@ -4139,7 +4168,10 @@ function getDefaultSettings() {
         reason: `${reason}${extraNote} (Cập nhật bởi: ${appState.currentUser ? appState.currentUser.displayName : 'Admin'})`
       });
 
-      saveState();
+      mySessionOpUndoStack.push({ type: 'UPDATE_MEMBER', prevMember: prevMemberSnapshot });
+      if (mySessionOpUndoStack.length > 20) mySessionOpUndoStack.shift();
+      saveState(true, false);
+      applyServerOperation('UPDATE_MEMBER', { member: JSON.parse(JSON.stringify(m)) });
       document.getElementById('statusReason').value = '';
       renderMembersTab();
       renderRanking();
@@ -4215,6 +4247,95 @@ function getDefaultSettings() {
     // 12. TAB 6: ĐIỂM DANH SINH HOẠT
     // =========================================================================
     let attendanceDraft = {}; // { memberId: { status: 'ontime'|'late'|'absent', lateMinutes: 10, reason: '', excused: false } }
+    let editingAttendanceSessionId = null;
+
+    function isLogLinkedToAttendanceSession(log, session) {
+      if (!log || !session) return false;
+      if (log.attendanceSessionId && session.id && String(log.attendanceSessionId) === String(session.id)) {
+        return true;
+      }
+      if (log.fromAttendance && String(log.date || '') === String(session.date || '')) {
+        const noteStr = String(log.note || '');
+        const titleStr = String(session.title || '').trim();
+        if (titleStr && noteStr.indexOf(titleStr) !== -1) return true;
+      }
+      return false;
+    }
+
+    function updateAttendanceEditModeUI() {
+      const banner = document.getElementById('attEditingBanner');
+      const bannerText = document.getElementById('attEditingBannerText');
+      const btnCancel = document.getElementById('btnCancelEditAttBottom');
+      const btnLabel = document.getElementById('btnSaveAttendanceLabel');
+      if (editingAttendanceSessionId) {
+        const s = (appState.attendanceSessions || []).find(x => x.id === editingAttendanceSessionId);
+        if (banner) banner.classList.remove('hidden');
+        if (bannerText) bannerText.textContent = s ? `Đang chỉnh sửa buổi điểm danh: "${s.title}" (${formatDateVN(s.date)})` : 'Đang chỉnh sửa buổi điểm danh...';
+        if (btnCancel) btnCancel.classList.remove('hidden');
+        if (btnLabel) btnLabel.textContent = 'Cập nhật buổi điểm danh & Đồng bộ lại Nhật ký';
+      } else {
+        if (banner) banner.classList.add('hidden');
+        if (btnCancel) btnCancel.classList.add('hidden');
+        if (btnLabel) btnLabel.textContent = 'Lưu phiên điểm danh & Tự động ghi điểm vào Nhật ký';
+      }
+    }
+
+    function startEditAttendanceSession(sessionId) {
+      if (!hasPerm('attendance')) { showToast('Bạn không có quyền sửa điểm danh.', 'error'); return; }
+      const s = (appState.attendanceSessions || []).find(x => x.id === sessionId);
+      if (!s) return;
+      editingAttendanceSessionId = s.id;
+      document.getElementById('attSessionType').value = s.type || 'Sinh hoạt định kỳ';
+      document.getElementById('attSessionTitle').value = s.title || '';
+      document.getElementById('attSessionDate').value = s.date || new Date().toISOString().split('T')[0];
+
+      attendanceDraft = {};
+      (s.records || []).forEach(r => {
+        attendanceDraft[r.memberId] = {
+          status: r.status || 'ontime',
+          lateMinutes: Number(r.lateMinutes) || 10,
+          reason: r.reason || '',
+          excused: Boolean(r.excused)
+        };
+      });
+      renderAttendanceTab();
+      const tabEl = document.getElementById('tab-attendance');
+      if (tabEl) tabEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      showToast(`Đã nạp dữ liệu buổi "${s.title}" để chỉnh sửa.`, 'info');
+    }
+
+    function cancelEditAttendanceSession() {
+      editingAttendanceSessionId = null;
+      attendanceDraft = {};
+      document.getElementById('attSessionTitle').value = 'Họp định kỳ CLB tháng ' + (new Date().getMonth() + 1);
+      document.getElementById('attSessionDate').value = new Date().toISOString().split('T')[0];
+      renderAttendanceTab();
+    }
+
+    function confirmDeleteAttendanceSession(sessionId) {
+      if (!hasPerm('attendance')) { showToast('Bạn không có quyền xóa buổi điểm danh.', 'error'); return; }
+      const s = (appState.attendanceSessions || []).find(x => x.id === sessionId);
+      if (!s) return;
+      const linkedCount = appState.logs.filter(l => isLogLinkedToAttendanceSession(l, s)).length;
+      openConfirmModal(
+        'Xóa buổi điểm danh đã lưu?',
+        `Xóa buổi "${s.title}" (${formatDateVN(s.date)}) sẽ đồng thời xóa ${linkedCount} bản ghi điểm liên quan trong Nhật ký và tính lại tổng điểm.`,
+        async () => {
+          if (editingAttendanceSessionId === sessionId) {
+            editingAttendanceSessionId = null;
+            attendanceDraft = {};
+          }
+          appState.attendanceSessions = (appState.attendanceSessions || []).filter(x => x.id !== sessionId);
+          appState.logs = appState.logs.filter(l => !isLogLinkedToAttendanceSession(l, s));
+          saveState(true, false);
+          renderAttendanceTab();
+          renderRanking();
+          renderLogs();
+          await applyServerOperation('DELETE_ATTENDANCE', { sessionId });
+          showToast(`Đã xóa buổi "${s.title}" và đồng bộ lại Nhật ký điểm!`, 'success');
+        }
+      );
+    }
 
     function renderAttendanceTab() {
       if (!hasPerm('attendance')) return;
@@ -4222,6 +4343,7 @@ function getDefaultSettings() {
       if (!document.getElementById('attSessionDate').value) {
         document.getElementById('attSessionDate').value = new Date().toISOString().split('T')[0];
       }
+      updateAttendanceEditModeUI();
 
       const activeMembers = appState.members.filter(m => !['Rời CLB', 'Đình chỉ', 'Tạm dừng'].includes(m.memberType));
       activeMembers.forEach(m => {
@@ -4345,10 +4467,23 @@ function getDefaultSettings() {
         return;
       }
 
+      const isEditMode = Boolean(editingAttendanceSessionId);
+      const isDupLocal = (appState.attendanceSessions || []).some(s =>
+        (!isEditMode || s.id !== editingAttendanceSessionId) &&
+        String(s.title || '').trim().toLowerCase() === title.toLowerCase() &&
+        String(s.date || '').trim() === date
+      );
+      if (isDupLocal) {
+        showToast(`Đã tồn tại buổi điểm danh "${title}" vào ngày ${formatDateVN(date)}!`, 'error');
+        return;
+      }
+
+      const sessionId = isEditMode ? editingAttendanceSessionId : ('att_' + Date.now());
       const activeMembers = appState.members.filter(m => !['Rời CLB', 'Đình chỉ', 'Tạm dừng'].includes(m.memberType));
       const approver = appState.currentUser ? appState.currentUser.displayName : 'Admin';
       const records = [];
-      let logsCreated = 0;
+      const generatedLogs = [];
+      const attTs = Date.now();
 
       activeMembers.forEach(m => {
         const d = attendanceDraft[m.id] || { status: 'ontime', lateMinutes: 0, reason: '', excused: false };
@@ -4361,47 +4496,64 @@ function getDefaultSettings() {
           excused: Boolean(d.excused)
         });
 
-        const attTs = Date.now();
         if (d.status === 'ontime') {
-          appState.logs.unshift({
+          generatedLogs.push({
             id: 'log_att_' + attTs + '_' + m.id,
             createdAt: attTs,
+            attendanceSessionId: sessionId,
             memberId: m.id, group: 'P', code: 'S', points: 1, date, month: '',
             note: `[Điểm danh • ${type}] ${title}: Đúng giờ`,
             approver, fromAttendance: true
           });
-          logsCreated++;
         } else if (d.status === 'late' && Number(d.lateMinutes) > 15) {
-          appState.logs.unshift({
+          generatedLogs.push({
             id: 'log_att_' + attTs + '_' + m.id,
             createdAt: attTs,
+            attendanceSessionId: sessionId,
             memberId: m.id, group: 'D', code: 'L', points: 1, date, month: '',
             note: `[Điểm danh • ${type}] ${title}: Trễ ${d.lateMinutes} phút (>15p)`,
             approver, fromAttendance: true
           });
-          logsCreated++;
         } else if (d.status === 'absent' && !d.excused) {
-          appState.logs.unshift({
+          generatedLogs.push({
             id: 'log_att_' + attTs + '_' + m.id,
             createdAt: attTs,
+            attendanceSessionId: sessionId,
             memberId: m.id, group: 'D', code: 'A', points: 1, date, month: '',
             note: `[Điểm danh • ${type}] ${title}: Vắng không phép${d.reason ? ' (' + d.reason + ')' : ''}`,
             approver, fromAttendance: true
           });
-          logsCreated++;
         }
       });
 
-      appState.attendanceSessions.unshift({
-        id: 'att_' + Date.now(),
-        type, title, date, createdBy: approver, records
-      });
+      const sessionObj = { id: sessionId, type, title, date, createdBy: approver, records };
 
-      saveState();
-      renderAttendanceHistory();
-      renderRanking();
-      renderLogs();
-      showToast(`Đã lưu điểm danh & tự động ghi ${logsCreated} lượt điểm vào Nhật ký!`, 'success');
+      if (isEditMode) {
+        const idx = (appState.attendanceSessions || []).findIndex(x => x.id === sessionId);
+        const oldSession = idx >= 0 ? appState.attendanceSessions[idx] : null;
+        if (idx >= 0) appState.attendanceSessions[idx] = sessionObj;
+        if (oldSession) {
+          appState.logs = appState.logs.filter(l => !isLogLinkedToAttendanceSession(l, oldSession));
+        }
+        appState.logs = generatedLogs.concat(appState.logs);
+        editingAttendanceSessionId = null;
+        attendanceDraft = {};
+        saveState(true, false);
+        renderAttendanceTab();
+        renderRanking();
+        renderLogs();
+        applyServerOperation('UPDATE_ATTENDANCE', { session: sessionObj, replacementLogs: generatedLogs });
+        showToast(`Đã cập nhật buổi "${title}" & đồng bộ lại ${generatedLogs.length} lượt điểm!`, 'success');
+      } else {
+        appState.attendanceSessions.unshift(sessionObj);
+        appState.logs = generatedLogs.concat(appState.logs);
+        saveState(true, false);
+        renderAttendanceHistory();
+        renderRanking();
+        renderLogs();
+        applyServerOperation('SAVE_ATTENDANCE', { session: sessionObj, addedLogs: generatedLogs });
+        showToast(`Đã lưu điểm danh & tự động ghi ${generatedLogs.length} lượt điểm vào Nhật ký!`, 'success');
+      }
     }
 
     function renderAttendanceHistory() {
@@ -4411,18 +4563,30 @@ function getDefaultSettings() {
         return;
       }
 
+      const canEditAtt = hasPerm('attendance');
       container.innerHTML = appState.attendanceSessions.map(s => {
-        const ontime = s.records.filter(r => r.status === 'ontime').length;
-        const late = s.records.filter(r => r.status === 'late').length;
-        const absent = s.records.filter(r => r.status === 'absent').length;
+        const ontime = (s.records || []).filter(r => r.status === 'ontime').length;
+        const late = (s.records || []).filter(r => r.status === 'late').length;
+        const absent = (s.records || []).filter(r => r.status === 'absent').length;
+        const isEditingThis = editingAttendanceSessionId === s.id;
         return `
-          <div class="p-4 rounded-2xl border border-slate-200/80 bg-slate-50/70">
+          <div class="p-4 rounded-2xl border ${isEditingThis ? 'border-amber-400 bg-amber-50/40' : 'border-slate-200/80 bg-slate-50/70'}">
             <div class="flex flex-wrap items-center justify-between gap-2">
               <div>
                 <span class="inline-flex px-2 py-0.5 rounded-md text-[11px] font-bold ${s.type === 'Sinh hoạt gấp' ? 'bg-amber-100 text-amber-800' : 'bg-theme-soft text-theme'}">${escapeHtml(s.type)}</span>
                 <span class="font-bold text-sm text-slate-900 ml-1.5">${escapeHtml(s.title)}</span>
               </div>
-              <span class="text-xs font-semibold text-slate-500">${formatDateVN(s.date)} • Bởi: ${escapeHtml(s.createdBy)}</span>
+              <div class="flex items-center gap-2 flex-wrap">
+                <span class="text-xs font-semibold text-slate-500">${formatDateVN(s.date)} • Bởi: ${escapeHtml(s.createdBy)}</span>
+                ${canEditAtt ? `
+                  <button type="button" onclick="startEditAttendanceSession('${escapeAttr(s.id)}')" class="px-2.5 py-1 rounded-lg bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 text-xs font-bold cursor-pointer">
+                    ✎ Sửa
+                  </button>
+                  <button type="button" onclick="confirmDeleteAttendanceSession('${escapeAttr(s.id)}')" class="px-2.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-bold cursor-pointer">
+                    ✕ Xóa
+                  </button>
+                ` : ''}
+              </div>
             </div>
             <div class="mt-2 flex items-center gap-3 text-xs font-semibold">
               <span class="text-emerald-700">Đúng giờ: ${ontime}</span>
@@ -4628,7 +4792,9 @@ function getDefaultSettings() {
       const acc = appState.accounts.find(a => a.id === accId);
       if (!acc || acc.isSuperAdmin) return;
       acc.active = acc.active === false ? true : false;
-      saveState();
+      acc.manualLocked = (acc.active === false);
+      saveState(true, false);
+      applyServerOperation('MANAGE_ACCOUNTS', { accounts: appState.accounts });
       renderAccountsManager();
       showToast(acc.active ? `Đã mở khóa tài khoản ${acc.username}.` : `Đã khóa tài khoản ${acc.username}.`, 'info');
     }
@@ -5116,7 +5282,7 @@ function getDefaultSettings() {
           appState.settings = seed.settings;
           appState.currentUser = appState.accounts[0];
           attendanceDraft = {};
-          saveState();
+          saveState(true, false);
           applyThemeAndBranding();
           populateLogMemberFilter();
           renderRanking();
@@ -5129,361 +5295,41 @@ function getDefaultSettings() {
     }
 
     // =========================================================================
-    // 13B. ĐỒNG BỘ TRỰC TUYẾN GOOGLE SHEETS (GOOGLE APPS SCRIPT)
+    // 13B. ĐỒNG BỘ TRỰC TUYẾN V6 (BASE VERSION, OP-BASED, STALE FLAG & TOKEN)
     // =========================================================================
-    const APPS_SCRIPT_TEMPLATE = `// MÃ NGUỒN GOOGLE APPS SCRIPT CHO HỆ THỐNG ĐIỂM CỐNG HIẾN CLB CYD MEDIA (BẢO MẬT MỨC 1)
-// Xác thực tài khoản từng thành viên (MSSV + mật khẩu) trước khi trả dữ liệu, hỗ trợ tự đổi mật khẩu,
-// tự động khóa tài khoản Rời CLB / Đình chỉ và tự sao lưu file .json theo ngày vào Google Drive (giữ 7 ngày gần nhất)
-
-const CACHE_STATE_KEY = 'CYD_MEDIA_STATE_CACHE_V2';
-
-function doGet(e) {
-  // Chặn đọc dữ liệu công khai qua GET khi chưa xác thực
-  return jsonResponse_({ ok: false, error: 'Trang nội bộ, vui lòng đăng nhập để truy cập dữ liệu.' }, e && e.parameter && e.parameter.callback);
-}
-
-function doPost(e) {
-  return handleRequest_(e);
-}
-
-function getDefaultMemberPassword_(mssv) {
-  const clean = String(mssv || '').trim();
-  return clean.length >= 4 ? clean.slice(-4) : (clean || '1234');
-}
-
-function syncMemberAccountsServer_(members, accounts) {
-  const accs = Array.isArray(accounts) ? accounts.slice() : [
-    {
-      id: 'acc_super_admin_01',
-      username: 'Admin01',
-      password: '1234',
-      displayName: 'Quản trị viên 01 (Admin01)',
-      roleLabel: 'Super Admin • Quyền cao nhất',
-      isSuperAdmin: true,
-      active: true,
-      permissions: { addP: true, addR: true, addD: true, manageMembers: true, attendance: true, deleteLogs: true, manageSettings: true, manageAccounts: true }
-    },
-    {
-      id: 'acc_super_admin_02',
-      username: 'Admin02',
-      password: '1234',
-      displayName: 'Quản trị viên 02 (Admin02)',
-      roleLabel: 'Super Admin • Quyền cao nhất',
-      isSuperAdmin: true,
-      active: true,
-      permissions: { addP: true, addR: true, addD: true, manageMembers: true, attendance: true, deleteLogs: true, manageSettings: true, manageAccounts: true }
-    }
-  ];
-  (members || []).forEach(function(m) {
-    const mssv = String(m.mssv || '').trim().toUpperCase();
-    if (!mssv) return;
-    const locked = (m.memberType === 'Rời CLB' || m.memberType === 'Đình chỉ');
-    let acc = null;
-    for (let i = 0; i < accs.length; i++) {
-      if (accs[i].memberId === m.id || (!accs[i].isSuperAdmin && String(accs[i].username || '').trim().toUpperCase() === mssv)) {
-        acc = accs[i];
-        break;
-      }
-    }
-    if (!acc) {
-      accs.push({
-        id: 'acc_mem_' + m.id,
-        memberId: m.id,
-        username: mssv,
-        password: getDefaultMemberPassword_(mssv),
-        displayName: m.name || mssv,
-        roleLabel: m.role || 'Thành viên CLB',
-        isSuperAdmin: false,
-        active: !locked,
-        permissions: { addP: false, addR: false, addD: false, manageMembers: false, attendance: false, deleteLogs: false, manageSettings: false, manageAccounts: false }
-      });
-    } else if (!acc.isSuperAdmin) {
-      acc.memberId = m.id;
-      acc.username = mssv;
-      acc.displayName = m.name || acc.displayName;
-      acc.roleLabel = m.role || acc.roleLabel || 'Thành viên CLB';
-      acc.active = !locked;
-      if (!acc.password) acc.password = getDefaultMemberPassword_(mssv);
-    }
-  });
-  return accs;
-}
-
-function readStateFromSheet_(stateSheet) {
-  try {
-    const cachedRaw = CacheService.getScriptCache().get(CACHE_STATE_KEY);
-    if (cachedRaw) {
-      const cachedObj = JSON.parse(cachedRaw);
-      if (cachedObj && cachedObj.data) {
-        return { empty: false, updatedAt: String(cachedObj.updatedAt || ''), data: cachedObj.data };
-      }
-    }
-  } catch (cErr) {}
-
-  const meta = stateSheet.getRange(2, 1, 1, 3).getValues()[0];
-  const updatedAt = meta[0] || '';
-  const chunkCount = Number(meta[2]) || 0;
-  if (!updatedAt || chunkCount === 0) {
-    return { empty: true, updatedAt: '', data: null };
-  }
-  const chunkRows = stateSheet.getRange(3, 1, chunkCount, 1).getValues();
-  const fullJson = chunkRows.map(function(r) { return r[0]; }).join('');
-  const data = JSON.parse(fullJson);
-  return { empty: false, updatedAt: String(updatedAt), data: data };
-}
-
-function writeStateToSheet_(ss, stateSheet, data, updatedBy, nowStr) {
-  data.accounts = syncMemberAccountsServer_(data.members, data.accounts);
-  const jsonStr = JSON.stringify(data);
-  stateSheet.clearContents();
-  stateSheet.getRange(1, 1, 1, 3).setValues([['UPDATED_AT', 'UPDATED_BY', 'CHUNK_COUNT']]);
-  const chunkSize = 45000;
-  const chunks = [];
-  for (let i = 0; i < jsonStr.length; i += chunkSize) {
-    chunks.push([jsonStr.substring(i, i + chunkSize)]);
-  }
-  stateSheet.getRange(2, 1, 1, 3).setValues([[nowStr, updatedBy || 'WebApp', chunks.length]]);
-  if (chunks.length > 0) {
-    stateSheet.getRange(3, 1, chunks.length, 1).setValues(chunks);
-  }
-  try {
-    const cache = CacheService.getScriptCache();
-    if (jsonStr.length <= 95000) {
-      cache.put(CACHE_STATE_KEY, JSON.stringify({ updatedAt: nowStr, data: data }), 600);
-    } else {
-      cache.remove(CACHE_STATE_KEY);
-    }
-  } catch (cacheErr) {}
-
-  syncReadableSheets_(ss, data);
-
-  let driveStatus = '';
-  const folderInput = (data.settings && data.settings.driveFolderUrl && String(data.settings.driveFolderUrl).trim())
-    ? String(data.settings.driveFolderUrl).trim()
-    : 'https://drive.google.com/drive/folders/1ZMyJBqv4sopBJVbElFvhfFi-g5JYn1xH';
-  if (folderInput) {
-    driveStatus = backupDailyJsonToDrive_(folderInput, data, nowStr);
-  }
-  return driveStatus;
-}
-
-function handleRequest_(e) {
-  const lock = LockService.getScriptLock();
-  lock.tryLock(15000);
-  try {
-    const ss = SpreadsheetApp.getActiveSpreadsheet();
-    const stateSheet = getOrCreateSheet_(ss, 'SYSTEM_STATE_JSON');
-    const rawBody = (e && e.postData && e.postData.contents) ? e.postData.contents : '{}';
-    const payload = JSON.parse(rawBody);
-    const action = payload && payload.action ? String(payload.action) : '';
-    const callback = e && e.parameter && e.parameter.callback;
-
-    // 0. LẤY LOGO & MÀU THƯƠNG HIỆU HIỂN THỊ Ở MÀN HÌNH ĐĂNG NHẬP (KHÔNG TRẢ DỮ LIỆU NỘI BỘ)
-    if (action === 'GET_BRANDING') {
-      const stateInfo = readStateFromSheet_(stateSheet);
-      const s = (stateInfo && stateInfo.data && stateInfo.data.settings) ? stateInfo.data.settings : {};
-      return jsonResponse_({
-        ok: true,
-        branding: {
-          logoUrl: s.logoUrl || '',
-          primaryColor: s.primaryColor || '#0f766e',
-          clubName: s.clubName || 'CLB CYD Media',
-          subtitle: s.subtitle || ''
-        }
-      }, callback);
-    }
-
-    // 1. XÁC THỰC ĐĂNG NHẬP & TRẢ DỮ LIỆU NỘI BỘ (MỨC 1)
-    if (action === 'LOGIN_AND_FETCH') {
-      const u = String(payload.username || '').trim().toLowerCase();
-      const p = String(payload.password || '').trim();
-      if (!u || !p) {
-        return jsonResponse_({ ok: false, error: 'Vui lòng nhập đầy đủ tài khoản và mật khẩu.' }, callback);
-      }
-      const stateInfo = readStateFromSheet_(stateSheet);
-      if (stateInfo.empty || !stateInfo.data) {
-        return jsonResponse_({ ok: true, empty: true, updatedAt: '' }, callback);
-      }
-      const data = stateInfo.data;
-      data.accounts = syncMemberAccountsServer_(data.members, data.accounts);
-
-      const matched = data.accounts.find(function(a) {
-        return String(a.username || '').trim().toLowerCase() === u && String(a.password || '') === p;
-      });
-      if (!matched) {
-        return jsonResponse_({ ok: false, error: 'Tài khoản hoặc mật khẩu không chính xác.' }, callback);
-      }
-      if (matched.active === false) {
-        return jsonResponse_({ ok: false, error: 'Tài khoản đã bị khóa do Rời CLB hoặc Đình chỉ.' }, callback);
-      }
-
-      // Chỉ trả danh sách đầy đủ accounts nếu user có quyền manageAccounts hoặc Super Admin
-      const canSeeAllAccounts = Boolean(matched.isSuperAdmin || (matched.permissions && matched.permissions.manageAccounts));
-      const safeData = {
-        members: data.members || [],
-        logs: data.logs || [],
-        attendanceSessions: data.attendanceSessions || [],
-        settings: data.settings || {},
-        accounts: canSeeAllAccounts ? data.accounts : [matched]
-      };
-      return jsonResponse_({ ok: true, empty: false, updatedAt: stateInfo.updatedAt, data: safeData }, callback);
-    }
-
-    // 2. ĐỔI MẬT KHẨU CÁ NHÂN TỪNG THÀNH VIÊN
-    if (action === 'CHANGE_PASSWORD') {
-      const u = String(payload.username || '').trim().toLowerCase();
-      const oldPwd = String(payload.oldPassword || '').trim();
-      const newPwd = String(payload.newPassword || '').trim();
-      if (!u || !oldPwd || newPwd.length < 3) {
-        return jsonResponse_({ ok: false, error: 'Thông tin đổi mật khẩu không hợp lệ.' }, callback);
-      }
-      const stateInfo = readStateFromSheet_(stateSheet);
-      if (stateInfo.empty || !stateInfo.data) {
-        return jsonResponse_({ ok: false, error: 'Hệ thống chưa có dữ liệu trên Cloud.' }, callback);
-      }
-      const data = stateInfo.data;
-      data.accounts = syncMemberAccountsServer_(data.members, data.accounts);
-      const targetAcc = data.accounts.find(function(a) {
-        return String(a.username || '').trim().toLowerCase() === u && String(a.password || '') === oldPwd;
-      });
-      if (!targetAcc) {
-        return jsonResponse_({ ok: false, error: 'Mật khẩu hiện tại không chính xác.' }, callback);
-      }
-      if (targetAcc.active === false) {
-        return jsonResponse_({ ok: false, error: 'Tài khoản đang bị khóa.' }, callback);
-      }
-      targetAcc.password = newPwd;
-      const nowStr = new Date().toISOString();
-      const driveStatus = writeStateToSheet_(ss, stateSheet, data, targetAcc.displayName + ' (Đổi MK)', nowStr);
-      return jsonResponse_({ ok: true, updatedAt: nowStr, driveBackup: driveStatus }, callback);
-    }
-
-    // 3. ĐẨY TOÀN BỘ DỮ LIỆU TỪ QUẢN TRỊ VIÊN
-    if (action === 'PUSH_STATE' && payload.data) {
-      const nowStr = new Date().toISOString();
-      const driveStatus = writeStateToSheet_(ss, stateSheet, payload.data, payload.updatedBy || 'WebApp', nowStr);
-      return jsonResponse_({ ok: true, updatedAt: nowStr, driveBackup: driveStatus }, callback);
-    }
-
-    return jsonResponse_({ ok: false, error: 'Yêu cầu không hợp lệ hoặc thiếu xác thực.' }, callback);
-  } catch (err) {
-    return jsonResponse_({ ok: false, error: String(err) }, e && e.parameter && e.parameter.callback);
-  } finally {
-    lock.releaseLock();
-  }
-}
-
-function extractDriveFolderId_(urlOrId) {
-  const str = String(urlOrId || '').trim();
-  if (!str) return '';
-  const m1 = str.match(/\\/folders\\/([a-zA-Z0-9_-]+)/);
-  if (m1 && m1[1]) return m1[1];
-  const m2 = str.match(/[?&]id=([a-zA-Z0-9_-]+)/);
-  if (m2 && m2[1]) return m2[1];
-  if (/^[a-zA-Z0-9_-]{15,}$/.test(str)) return str;
-  return '';
-}
-
-function backupDailyJsonToDrive_(folderUrlOrId, data, nowIso) {
-  try {
-    const folderId = extractDriveFolderId_(folderUrlOrId);
-    if (!folderId) return 'INVALID_FOLDER_URL';
-    const rootFolder = DriveApp.getFolderById(folderId);
-    const todayStr = Utilities.formatDate(new Date(), 'Asia/Ho_Chi_Minh', 'yyyy-MM-dd');
-
-    let dayFolder = null;
-    const subIter = rootFolder.getFoldersByName(todayStr);
-    if (subIter.hasNext()) {
-      dayFolder = subIter.next();
-    } else {
-      dayFolder = rootFolder.createFolder(todayStr);
-    }
-
-    const backupPayload = {
-      app: 'CLB_CYD_Media_Points_System',
-      version: '3.1',
-      exportedAt: nowIso,
-      data: data
-    };
-    const prettyJson = JSON.stringify(backupPayload, null, 2);
-    const fileName = 'CYD_Media_Backup_' + todayStr + '.json';
-
-    const fileIter = dayFolder.getFilesByName(fileName);
-    if (fileIter.hasNext()) {
-      const existingFile = fileIter.next();
-      existingFile.setContent(prettyJson);
-      while (fileIter.hasNext()) {
-        fileIter.next().setTrashed(true);
-      }
-    } else {
-      dayFolder.createFile(fileName, prettyJson, MimeType.PLAIN_TEXT);
-    }
-
-    const allSubs = rootFolder.getFolders();
-    const datedFolders = [];
-    while (allSubs.hasNext()) {
-      const f = allSubs.next();
-      const name = f.getName();
-      if (/^\\d{4}-\\d{2}-\\d{2}$/.test(name)) {
-        datedFolders.push({ name: name, folder: f });
-      }
-    }
-    datedFolders.sort(function(a, b) { return b.name.localeCompare(a.name); });
-    if (datedFolders.length > 7) {
-      for (let i = 7; i < datedFolders.length; i++) {
-        datedFolders[i].folder.setTrashed(true);
-      }
-    }
-    return 'OK:' + todayStr;
-  } catch (e) {
-    return 'ERR:' + String(e);
-  }
-}
-
-function getOrCreateSheet_(ss, name) {
-  let sh = ss.getSheetByName(name);
-  if (!sh) sh = ss.insertSheet(name);
-  return sh;
-}
-
-function syncReadableSheets_(ss, data) {
-  const shMem = getOrCreateSheet_(ss, 'Thanh_Vien');
-  shMem.clearContents();
-  const memRows = [['ID', 'Họ và tên', 'MSSV', 'Ngành học', 'Năm', 'Chức vụ', 'Loại TV', 'Đủ ĐK K', 'Xét ĐTB']];
-  (data.members || []).forEach(function(m) {
-    memRows.push([m.id, m.name, m.mssv, m.major, m.year, m.role, m.memberType, m.eligibleForK ? 'Có' : 'Không', m.inAveragePool ? 'Có' : 'Không']);
-  });
-  shMem.getRange(1, 1, memRows.length, memRows[0].length).setValues(memRows);
-
-  const shLog = getOrCreateSheet_(ss, 'Nhat_Ky_Diem');
-  shLog.clearContents();
-  const memMap = {};
-  (data.members || []).forEach(function(m) { memMap[m.id] = m.name; });
-  const logRows = [['Ngày', 'Thành viên', 'Nhóm', 'Mã mục', 'Số điểm', 'Tháng', 'Ghi chú / Minh chứng', 'Người duyệt']];
-  (data.logs || []).forEach(function(l) {
-    logRows.push([l.date, memMap[l.memberId] || l.memberId, l.group, l.code, (l.group === 'D' ? -1 : 1) * Number(l.points), l.month || '', l.note, l.approver]);
-  });
-  shLog.getRange(1, 1, logRows.length, logRows[0].length).setValues(logRows);
-}
-
-function capQuyenGoogleDrive() {
-  const folder = DriveApp.getFolderById('1ZMyJBqv4sopBJVbElFvhfFi-g5JYn1xH');
-  Logger.log('Đã kết nối thành công thư mục Drive: ' + folder.getName());
-}
-
-function jsonResponse_(obj, optCallback) {
-  const body = JSON.stringify(obj);
-  if (optCallback && /^[a-zA-Z0-9_$.]+$/.test(String(optCallback))) {
-    return ContentService.createTextOutput(String(optCallback) + '(' + body + ');')
-      .setMimeType(ContentService.MimeType.JAVASCRIPT);
-  }
-  return ContentService.createTextOutput(body).setMimeType(ContentService.MimeType.JSON);
-}`;
-
     let cloudSyncTimer = null;
     let isCloudSyncing = false;
     let hasPendingLocalPush = false;
     let lastKnownCloudTimestamp = '';
+    let lastKnownPartVersions = {};
+    let dirtyPartitions = new Set();
+    let baselinePartHashes = {};
+
+    function computePartHash(partName) {
+      try {
+        if (partName === 'settings') return JSON.stringify(appState.settings || {});
+        return JSON.stringify(appState[partName] || []);
+      } catch (e) {
+        return String(Date.now());
+      }
+    }
+
+    function refreshBaselinePartHashes() {
+      ['members', 'logs', 'attendanceSessions', 'accounts', 'settings'].forEach(p => {
+        baselinePartHashes[p] = computePartHash(p);
+      });
+    }
+
+    function detectChangedPartitions() {
+      const changed = [];
+      ['members', 'logs', 'attendanceSessions', 'settings'].forEach(p => {
+        const curHash = computePartHash(p);
+        if (baselinePartHashes[p] !== curHash) {
+          changed.push(p);
+        }
+      });
+      return changed;
+    }
 
     function getCloudApiUrl() {
       return ((appState.settings && appState.settings.cloudApiUrl) || DEFAULT_CLOUD_API_URL || '').trim();
@@ -5492,6 +5338,11 @@ function jsonResponse_(obj, optCallback) {
     function getDriveFolderUrl() {
       const url = (appState.settings && appState.settings.driveFolderUrl) ? String(appState.settings.driveFolderUrl).trim() : '';
       return url || DEFAULT_DRIVE_FOLDER_URL;
+    }
+
+    function setStaleState(stale) {
+      isDataStale = Boolean(stale);
+      updateCloudSyncUI(isDataStale ? 'stale' : 'ok');
     }
 
     function updateCloudSyncUI(status = 'idle', customMsg = '') {
@@ -5518,7 +5369,10 @@ function jsonResponse_(obj, optCallback) {
         else spinner.classList.remove('animate-spin');
       }
 
-      if (status === 'syncing') {
+      if (status === 'stale') {
+        if (statusText) statusText.textContent = 'Đang làm mới...';
+        if (footerStatus) footerStatus.textContent = '🟡 Dữ liệu có thể cũ (vừa quay lại tab) — Đang đồng bộ bản mới nhất...';
+      } else if (status === 'syncing') {
         if (statusText) statusText.textContent = customMsg || 'Đang đồng bộ...';
         if (badge) {
           badge.className = 'px-3 py-1.5 rounded-xl text-xs font-bold bg-sky-50 text-sky-700 border border-sky-200';
@@ -5526,7 +5380,7 @@ function jsonResponse_(obj, optCallback) {
         }
       } else if (status === 'error') {
         if (statusText) statusText.textContent = 'Lỗi đồng bộ';
-        if (footerStatus) footerStatus.textContent = '⚠️ Mất kết nối tạm thời với Google Sheets (Dữ liệu vẫn an toàn trên máy)';
+        if (footerStatus) footerStatus.textContent = '⚠️ Mất kết nối tạm thời với Google Sheets (Chế độ chỉ xem an toàn)';
         if (badge) {
           badge.className = 'px-3 py-1.5 rounded-xl text-xs font-bold bg-rose-50 text-rose-700 border border-rose-200';
           badge.textContent = '⚠️ Lỗi kết nối Google Sheets';
@@ -5542,234 +5396,305 @@ function jsonResponse_(obj, optCallback) {
       }
     }
 
+    // Gửi từng thao tác cụ thể lên Server để áp vào dữ liệu mới nhất
+    async function applyServerOperation(opType, opPayload, allowDuplicate = false) {
+      const url = getCloudApiUrl();
+      const tok = getSessionTokenData();
+      if (!url || !tok) return { ok: false };
+
+      if (isDataStale) {
+        await syncFromCloud(false);
+      }
+
+      isCloudSyncing = true;
+      updateCloudSyncUI('syncing', 'Đang ghi...');
+      try {
+        const res = await fetch(url, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({
+            action: 'APPLY_OP',
+            sessionToken: tok.token,
+            opType: opType,
+            opPayload: opPayload,
+            allowDuplicate: allowDuplicate
+          })
+        });
+        const json = await res.json();
+        if (!json || !json.ok) {
+          if (json && json.sessionExpired) {
+            logoutUser();
+            return { ok: false, sessionExpired: true };
+          }
+          if (json && json.duplicateSession) {
+            showToast(json.error || 'Buổi điểm danh bị trùng tên & ngày.', 'error');
+            updateCloudSyncUI('ok');
+            return { ok: false, duplicateSession: true };
+          }
+          showToast((json && json.error) || 'Máy chủ từ chối thao tác ghi.', 'error');
+          await syncFromCloud(false);
+          return { ok: false };
+        }
+
+        if (Array.isArray(json.logs)) appState.logs = json.logs;
+        if (Array.isArray(json.members)) appState.members = json.members;
+        if (Array.isArray(json.attendanceSessions)) appState.attendanceSessions = json.attendanceSessions;
+        if (json.settings && typeof json.settings === 'object') {
+          appState.settings = { ...appState.settings, ...json.settings };
+        }
+        if (Array.isArray(json.accounts) && json.accounts.length > 0) {
+          appState.accounts = syncMemberAccounts(appState.members, json.accounts);
+        }
+        if (json.updatedAt) lastKnownCloudTimestamp = String(json.updatedAt);
+        if (json.partVersions) lastKnownPartVersions = json.partVersions;
+
+        refreshBaselinePartHashes();
+        saveState(true, false);
+        updateCloudSyncUI('ok');
+        return { ok: true, json };
+      } catch (err) {
+        console.error('APPLY_OP error:', err);
+        updateCloudSyncUI('error');
+        showToast('Mất kết nối mạng khi ghi dữ liệu. Đã lưu tạm trên máy, không ghi đè chéo.', 'error');
+        return { ok: false };
+      } finally {
+        isCloudSyncing = false;
+      }
+    }
+
     function queueCloudPush() {
-      // Chỉ tự động đẩy lên Cloud khi đã đăng nhập quản trị để tránh khách ghi đè dữ liệu
       if (!appState.currentUser) return;
+      detectChangedPartitions().forEach(p => dirtyPartitions.add(p));
+      if (dirtyPartitions.size === 0) return;
+
       hasPendingLocalPush = true;
       if (cloudSyncTimer) clearTimeout(cloudSyncTimer);
       cloudSyncTimer = setTimeout(() => {
         cloudSyncTimer = null;
-        pushAllToCloud(false);
+        pushDirtyPartitionsToCloud(false);
       }, 650);
     }
 
-    async function pushAllToCloud(manualNotify = false) {
-      if (!appState.currentUser) {
-        if (manualNotify) showToast('Vui lòng đăng nhập tài khoản quản trị để đồng bộ dữ liệu.', 'error');
-        return false;
-      }
-      if (manualNotify && !isSuperAdmin()) {
-        showToast('Chỉ tài khoản Super Admin mới có quyền đẩy đè thủ công toàn bộ dữ liệu lên Google Sheets.', 'error');
-        return false;
-      }
+    async function pushDirtyPartitionsToCloud(manualNotify = false) {
+      if (!appState.currentUser) return false;
       const url = getCloudApiUrl();
-      if (!url) {
-        if (manualNotify) showToast('Chưa nhập đường dẫn Google Apps Script.', 'error');
-        return false;
+      const tok = getSessionTokenData();
+      if (!url || !tok) return false;
+
+      detectChangedPartitions().forEach(p => dirtyPartitions.add(p));
+      if (dirtyPartitions.size === 0) {
+        hasPendingLocalPush = false;
+        return true;
       }
-      if (isCloudSyncing) {
-        // Đợi tác vụ đang chạy hoàn tất tối đa 5 giây thay vì bỏ qua mất dữ liệu
-        let waitMs = 0;
-        while (isCloudSyncing && waitMs < 5000) {
-          await new Promise(r => setTimeout(r, 150));
-          waitMs += 150;
-        }
-        if (isCloudSyncing) return false;
-      }
+      if (isCloudSyncing) return false;
+
       isCloudSyncing = true;
       hasPendingLocalPush = false;
-      updateCloudSyncUI('syncing', 'Đồng bộ nền...');
-      try {
-        const syncedSettings = {
-          ...appState.settings,
-          driveFolderUrl: getDriveFolderUrl()
-        };
-        appState.settings.driveFolderUrl = syncedSettings.driveFolderUrl;
+      const partsToSend = {};
+      const sentList = Array.from(dirtyPartitions).filter(p => p !== 'accounts');
+      sentList.forEach(p => { partsToSend[p] = appState[p]; });
+      dirtyPartitions.clear();
 
-        const payload = {
-          action: 'PUSH_STATE',
-          updatedBy: appState.currentUser ? `${appState.currentUser.displayName} (${appState.currentUser.username})` : 'Khách',
-          data: {
-            members: appState.members,
-            logs: appState.logs,
-            attendanceSessions: appState.attendanceSessions,
-            accounts: appState.accounts,
-            settings: syncedSettings
-          }
-        };
+      if (Object.keys(partsToSend).length === 0) {
+        isCloudSyncing = false;
+        return true;
+      }
+
+      updateCloudSyncUI('syncing', 'Kiểm tra phiên bản...');
+      try {
         const res = await fetch(url, {
           method: 'POST',
           headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-          body: JSON.stringify(payload)
+          body: JSON.stringify({
+            action: 'PUSH_PARTITIONS',
+            sessionToken: tok.token,
+            clientBaseVersions: lastKnownPartVersions,
+            parts: partsToSend,
+            triggerBackup: Boolean(partsToSend.logs || partsToSend.members || partsToSend.attendanceSessions)
+          })
         });
         const json = await res.json();
-        if (json && json.ok) {
-          lastKnownCloudTimestamp = json.updatedAt || lastKnownCloudTimestamp;
-          updateCloudSyncUI('ok');
-          if (json.driveBackup && String(json.driveBackup).startsWith('ERR:')) {
-            console.warn('Drive backup warning:', json.driveBackup);
-            showToast('Đã lưu Sheets, nhưng lỗi ghi Drive: cần cấp quyền DriveApp & triển khai lại Web App.', 'error');
-          } else if (json.driveBackup === 'INVALID_FOLDER_URL') {
-            showToast('Đã lưu Sheets, nhưng link thư mục Google Drive chưa hợp lệ.', 'error');
-          } else if (manualNotify) {
-            showToast(json.driveBackup ? 'Đã đẩy dữ liệu lên Sheets & sao lưu .json vào Drive!' : 'Đã đẩy toàn bộ dữ liệu lên Google Sheets thành công!', 'success');
-          }
-          if (hasPendingLocalPush) {
-            setTimeout(() => pushAllToCloud(false), 400);
-          }
-          return true;
-        } else {
-          throw new Error((json && json.error) || 'Lỗi phản hồi từ Apps Script');
+        if (json && json.sessionExpired) {
+          logoutUser();
+          return false;
         }
+        if (json && json.conflict) {
+          showToast(json.error || 'Dữ liệu máy chủ mới hơn. Đang tải bản mới nhất trước khi sửa...', 'error');
+          isCloudSyncing = false;
+          await syncFromCloud(true);
+          return false;
+        }
+        if (!json || !json.ok) {
+          throw new Error((json && json.error) || 'Lỗi từ chối ghi');
+        }
+        if (json.updatedAt) lastKnownCloudTimestamp = String(json.updatedAt);
+        if (json.partVersions) lastKnownPartVersions = json.partVersions;
+        sentList.forEach(p => { baselinePartHashes[p] = computePartHash(p); });
+        saveState(true, false);
+        updateCloudSyncUI('ok');
+        if (manualNotify) showToast('Đã đồng bộ phân vùng lên Google Sheets!', 'success');
+        return true;
       } catch (err) {
-        console.error('Cloud push error:', err);
+        console.error('Partition push error:', err);
         updateCloudSyncUI('error');
-        if (manualNotify) showToast('Không thể đẩy dữ liệu lên Google Sheets. Kiểm tra lại URL hoặc quyền truy cập Web App.', 'error');
+        if (manualNotify) showToast(String(err.message || 'Lỗi đồng bộ dữ liệu.'), 'error');
         return false;
       } finally {
         isCloudSyncing = false;
       }
     }
 
-    function fetchCloudJsonViaJsonp(baseUrl, timeoutMs = 12000) {
-      return new Promise((resolve, reject) => {
-        const cbName = '__cydCloudCb_' + Date.now() + '_' + Math.floor(Math.random() * 100000);
-        const sep = baseUrl.includes('?') ? '&' : '?';
-        const script = document.createElement('script');
-        let settled = false;
+    async function pushAllToCloud(manualNotify = false) {
+      if (!appState.currentUser || !isSuperAdmin()) {
+        if (manualNotify) showToast('Chỉ tài khoản Super Admin mới có quyền đẩy toàn bộ dữ liệu.', 'error');
+        return false;
+      }
+      const url = getCloudApiUrl();
+      const tok = getSessionTokenData();
+      if (!url || !tok) return false;
+      if (isCloudSyncing) return false;
 
-        const cleanup = () => {
-          if (script.parentNode) script.parentNode.removeChild(script);
-          try { delete window[cbName]; } catch (e) { window[cbName] = undefined; }
-        };
+      isCloudSyncing = true;
+      hasPendingLocalPush = false;
+      dirtyPartitions.clear();
+      updateCloudSyncUI('syncing', 'Đồng bộ toàn bộ...');
+      try {
+        const syncedSettings = { ...appState.settings, driveFolderUrl: getDriveFolderUrl() };
+        appState.settings.driveFolderUrl = syncedSettings.driveFolderUrl;
 
-        const timer = setTimeout(() => {
-          if (!settled) {
-            settled = true;
-            cleanup();
-            reject(new Error('Hết thời gian chờ phản hồi JSONP từ Google Apps Script.'));
-          }
-        }, timeoutMs);
-
-        window[cbName] = (payload) => {
-          if (!settled) {
-            settled = true;
-            clearTimeout(timer);
-            cleanup();
-            resolve(payload);
-          }
-        };
-
-        script.onerror = () => {
-          if (!settled) {
-            settled = true;
-            clearTimeout(timer);
-            cleanup();
-            reject(new Error('Lỗi tải script JSONP từ Google Apps Script.'));
-          }
-        };
-
-        script.src = `${baseUrl}${sep}callback=${encodeURIComponent(cbName)}&t=${Date.now()}`;
-        document.body.appendChild(script);
-      });
+        const res = await fetch(url, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({
+            action: 'PUSH_STATE',
+            sessionToken: tok.token,
+            data: {
+              members: appState.members,
+              logs: appState.logs,
+              attendanceSessions: appState.attendanceSessions,
+              settings: syncedSettings
+            }
+          })
+        });
+        const json = await res.json();
+        if (!json || !json.ok) {
+          throw new Error((json && json.error) || 'Lỗi đồng bộ toàn bộ');
+        }
+        if (json.updatedAt) lastKnownCloudTimestamp = String(json.updatedAt);
+        if (json.partVersions) lastKnownPartVersions = json.partVersions;
+        refreshBaselinePartHashes();
+        saveState(true, false);
+        updateCloudSyncUI('ok');
+        if (manualNotify) showToast('Đã đồng bộ dữ liệu & sao lưu Drive thành công!', 'success');
+        return true;
+      } catch (err) {
+        console.error('Cloud push error:', err);
+        updateCloudSyncUI('error');
+        if (manualNotify) showToast(String(err.message || 'Không thể đẩy dữ liệu.'), 'error');
+        return false;
+      } finally {
+        isCloudSyncing = false;
+      }
     }
 
     async function syncFromCloud(manualNotify = false) {
       const url = getCloudApiUrl();
-      if (!url) return;
-      if ((cloudSyncTimer || hasPendingLocalPush) && appState.currentUser) {
-        if (cloudSyncTimer) {
-          clearTimeout(cloudSyncTimer);
-          cloudSyncTimer = null;
-        }
-        await pushAllToCloud(false);
-      }
+      const tok = getSessionTokenData();
+      if (!url || !tok) return;
       if (isCloudSyncing) return;
 
       isCloudSyncing = true;
       updateCloudSyncUI('syncing', 'Đang tải...');
       try {
-        const sess = getSessionCredentials();
-        if (!sess) {
-          isCloudSyncing = false;
-          return;
-        }
         const res = await fetch(url, {
           method: 'POST',
           headers: { 'Content-Type': 'text/plain;charset=utf-8' },
           body: JSON.stringify({
-            action: 'LOGIN_AND_FETCH',
-            username: sess.username,
-            password: sess.password
+            action: 'FETCH_DELTA',
+            sessionToken: tok.token,
+            clientPartVersions: manualNotify ? {} : lastKnownPartVersions
           })
         });
         const json = await res.json();
         if (!json || !json.ok) {
+          if (json && json.sessionExpired) {
+            logoutUser();
+            return;
+          }
           throw new Error((json && json.error) || 'Lỗi đọc dữ liệu');
         }
-        if (json.empty) {
-          // Không tự động đẩy dữ liệu mặc định lên ghi đè khi Sheet trống
-          updateCloudSyncUI('ok');
-          if (manualNotify) showToast('Google Sheets hiện chưa có dữ liệu. Super Admin có thể bấm Đẩy dữ liệu lên.', 'info');
-          return;
+
+        if (json.expiresAt) {
+          saveSessionToken({
+            token: tok.token,
+            expiresAt: json.expiresAt,
+            username: tok.username,
+            trustOfficeDevice: Boolean(localStorage.getItem(SESSION_TOKEN_KEY))
+          });
         }
-        if (json.data && Array.isArray(json.data.members) && Array.isArray(json.data.logs)) {
-          if (hasPendingLocalPush && !manualNotify) {
-            updateCloudSyncUI('ok');
-            return;
-          }
-          const incomingTs = String(json.updatedAt || '');
-          const isNewer = incomingTs && (!lastKnownCloudTimestamp || incomingTs > lastKnownCloudTimestamp);
-          if (!manualNotify && lastKnownCloudTimestamp && incomingTs && incomingTs <= lastKnownCloudTimestamp) {
-            updateCloudSyncUI('ok');
-            return;
-          }
-          lastKnownCloudTimestamp = incomingTs || lastKnownCloudTimestamp;
+
+        if (json.updatedAt) lastKnownCloudTimestamp = String(json.updatedAt);
+        if (json.partVersions) lastKnownPartVersions = json.partVersions;
+
+        const changedParts = Array.isArray(json.changedParts) ? json.changedParts : Object.keys(json.data || {});
+        if (changedParts.length > 0 && json.data) {
           const defSet = getDefaultSettings();
           const currentUrl = getCloudApiUrl();
-          const resolvedDriveUrl = (json.data.settings && json.data.settings.driveFolderUrl && String(json.data.settings.driveFolderUrl).trim())
-            ? String(json.data.settings.driveFolderUrl).trim()
-            : getDriveFolderUrl();
+          if (Array.isArray(json.data.members)) appState.members = json.data.members;
+          if (Array.isArray(json.data.logs)) appState.logs = json.data.logs;
+          if (Array.isArray(json.data.attendanceSessions)) appState.attendanceSessions = json.data.attendanceSessions;
+          if (Array.isArray(json.data.accounts) && json.data.accounts.length > 0) {
+            appState.accounts = syncMemberAccounts(appState.members, json.data.accounts);
+          }
+          if (json.data.settings && typeof json.data.settings === 'object') {
+            const resolvedDriveUrl = (json.data.settings.driveFolderUrl && String(json.data.settings.driveFolderUrl).trim())
+              ? String(json.data.settings.driveFolderUrl).trim()
+              : getDriveFolderUrl();
+            appState.settings = {
+              ...defSet,
+              ...json.data.settings,
+              categories: json.data.settings.categories || defSet.categories,
+              rules: Array.isArray(json.data.settings.rules) ? json.data.settings.rules : defSet.rules,
+              uiLabels: { ...getDefaultUiLabels(), ...(json.data.settings.uiLabels || {}) },
+              cloudApiUrl: currentUrl,
+              driveFolderUrl: resolvedDriveUrl
+            };
+          }
+          if (json.user) {
+            appState.currentUser = json.user;
+          }
+          refreshBaselinePartHashes();
+          saveState(true, false);
+          const activeEl = document.activeElement;
+          const isTypingInForm = Boolean(
+            !manualNotify &&
+            activeEl &&
+            ['INPUT', 'TEXTAREA', 'SELECT'].includes(activeEl.tagName) &&
+            (activeEl.closest('#tab-members') || activeEl.closest('#tab-settings') || activeEl.closest('#tab-scoring'))
+          );
+          if (!isTypingInForm) {
+            applyThemeAndBranding();
+            populateLogMemberFilter();
+            renderRanking();
+            renderLogs();
+            renderRulesTab();
+            updateAuthUI();
+          } else {
+            populateLogMemberFilter();
+            renderRanking();
+            renderLogs();
+            renderRulesTab();
+          }
+        }
 
-          appState.members = json.data.members;
-          appState.logs = json.data.logs;
-          appState.attendanceSessions = Array.isArray(json.data.attendanceSessions) ? json.data.attendanceSessions : [];
-          const syncedAccs = (Array.isArray(json.data.accounts) && json.data.accounts.length > 0) ? json.data.accounts : getDefaultAccounts();
-          appState.accounts = syncMemberAccounts(appState.members, syncedAccs);
-          appState.settings = {
-            ...defSet,
-            ...(json.data.settings || {}),
-            categories: (json.data.settings && json.data.settings.categories) ? json.data.settings.categories : defSet.categories,
-            rules: (json.data.settings && Array.isArray(json.data.settings.rules)) ? json.data.settings.rules : defSet.rules,
-            uiLabels: { ...getDefaultUiLabels(), ...((json.data.settings && json.data.settings.uiLabels) || {}) },
-            cloudApiUrl: currentUrl,
-            driveFolderUrl: resolvedDriveUrl
-          };
-          // Cập nhật lại currentUser nếu đang đăng nhập; nếu bị khóa thì tự đăng xuất
-          if (appState.currentUser) {
-            const refreshedUser = appState.accounts.find(a => a.id === appState.currentUser.id || a.username === appState.currentUser.username);
-            if (!refreshedUser || refreshedUser.active === false) {
-              logoutUser();
-              return;
-            }
-            appState.currentUser = refreshedUser;
-          }
-          saveState(true); // Lưu vào LocalStorage nhưng không đẩy ngược lại Cloud
-          applyThemeAndBranding();
-          populateLogMemberFilter();
-          renderRanking();
-          renderLogs();
-          renderRulesTab();
-          updateAuthUI();
-          updateCloudSyncUI('ok');
-          if (manualNotify) {
-            showToast(isNewer ? 'Đã cập nhật dữ liệu mới nhất từ Google Sheets!' : 'Dữ liệu trên máy đã là bản mới nhất.', 'success');
-          }
+        setStaleState(false);
+        if (manualNotify) {
+          showToast(changedParts.length > 0 ? 'Đã cập nhật dữ liệu mới nhất từ Google Sheets!' : 'Dữ liệu đã là bản mới nhất.', 'success');
         }
       } catch (err) {
         console.error('Cloud fetch error:', err);
         updateCloudSyncUI('error');
-        if (manualNotify) showToast('Không thể tải dữ liệu từ Google Sheets. Vui lòng kiểm tra lại link kết nối.', 'error');
+        if (manualNotify) showToast('Không thể tải dữ liệu từ Google Sheets.', 'error');
       } finally {
         isCloudSyncing = false;
       }
@@ -5791,12 +5716,105 @@ function jsonResponse_(obj, optCallback) {
     function renderSettingsCloudSync() {
       const input = document.getElementById('cloudApiUrlInput');
       const driveInput = document.getElementById('driveFolderUrlInput');
+      const alertInput = document.getElementById('alertEmailsInput');
       const codeBlock = document.getElementById('appsScriptCodeBlock');
       if (input) input.value = getCloudApiUrl();
       if (driveInput) driveInput.value = getDriveFolderUrl();
+      if (alertInput) alertInput.value = (appState.settings && appState.settings.alertEmails) ? String(appState.settings.alertEmails) : '';
       if (codeBlock) codeBlock.textContent = APPS_SCRIPT_TEMPLATE;
       updateDriveFolderBadgeUI();
       updateCloudSyncUI('ok');
+    }
+
+    async function saveAlertEmailsConfig() {
+      if (!isSuperAdmin()) { showToast('Chỉ tài khoản Super Admin mới có quyền cấu hình email cảnh báo.', 'error'); return; }
+      const alertInput = document.getElementById('alertEmailsInput');
+      const emailsVal = alertInput ? alertInput.value.trim() : '';
+      appState.settings.alertEmails = emailsVal;
+      saveState(true, false);
+      const res = await applyServerOperation('UPDATE_SETTINGS', { settings: { alertEmails: emailsVal } });
+      if (res && res.ok) {
+        showToast(emailsVal ? 'Đã lưu danh sách Email BCN nhận cảnh báo!' : 'Đã tắt nhận email cảnh báo.', 'success');
+      }
+    }
+
+    async function loadDriveBackupsList() {
+      if (!isSuperAdmin()) { showToast('Chỉ tài khoản Super Admin mới có quyền xem bản sao lưu Drive.', 'error'); return; }
+      const url = getCloudApiUrl();
+      const tok = getSessionTokenData();
+      if (!url || !tok) { showToast('Chưa kết nối máy chủ Apps Script.', 'error'); return; }
+      const btn = document.getElementById('btnLoadDriveBackups');
+      const sel = document.getElementById('driveBackupSelect');
+      const hint = document.getElementById('driveBackupStatusHint');
+      if (btn) { btn.disabled = true; btn.textContent = 'Đang tải...'; }
+      try {
+        const res = await fetch(url, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({ action: 'LIST_BACKUPS', sessionToken: tok.token })
+        });
+        const json = await res.json();
+        if (!json || !json.ok) {
+          showToast((json && json.error) || 'Không thể tải danh sách bản sao lưu.', 'error');
+          return;
+        }
+        const list = Array.isArray(json.backups) ? json.backups : [];
+        if (sel) {
+          if (list.length === 0) {
+            sel.innerHTML = '<option value="">-- Chưa có file sao lưu .json nào trong thư mục Drive --</option>';
+          } else {
+            sel.innerHTML = '<option value="">-- Chọn 1 bản sao lưu theo mốc thời gian --</option>' +
+              list.map(b => {
+                const dt = b.updatedAt ? new Date(b.updatedAt).toLocaleString('vi-VN') : '';
+                return `<option value="${escapeAttr(b.id)}">[${escapeHtml(b.folder)}] ${escapeHtml(b.name)} • Lưu lúc ${escapeHtml(dt)}</option>`;
+              }).join('');
+          }
+        }
+        if (hint) hint.textContent = `Đã tải ${list.length} bản sao lưu gần nhất từ Google Drive.`;
+        showToast(`Đã tải ${list.length} bản sao lưu từ Drive!`, 'success');
+      } catch (err) {
+        showToast('Lỗi kết nối khi tải danh sách bản sao lưu Drive.', 'error');
+      } finally {
+        if (btn) { btn.disabled = false; btn.textContent = '↻ Tải danh sách bản sao lưu'; }
+      }
+    }
+
+    function restoreSelectedDriveBackup() {
+      if (!isSuperAdmin()) { showToast('Chỉ tài khoản Super Admin mới có quyền khôi phục dữ liệu.', 'error'); return; }
+      const sel = document.getElementById('driveBackupSelect');
+      const fileId = sel ? sel.value : '';
+      if (!fileId) {
+        showToast('Vui lòng tải và chọn 1 bản sao lưu trước khi bấm Khôi phục.', 'error');
+        return;
+      }
+      const label = sel.options[sel.selectedIndex] ? sel.options[sel.selectedIndex].textContent : fileId;
+      openConfirmModal(
+        'Khôi phục toàn bộ dữ liệu từ Google Drive?',
+        `Hệ thống sẽ khôi phục toàn bộ thành viên, nhật ký điểm, điểm danh và cài đặt về bản: ${label}. Thao tác này sẽ được ghi vào AUDIT_LOG.`,
+        async () => {
+          const url = getCloudApiUrl();
+          const tok = getSessionTokenData();
+          if (!url || !tok) return;
+          showToast('Đang khôi phục dữ liệu từ Google Drive...', 'info');
+          try {
+            const res = await fetch(url, {
+              method: 'POST',
+              headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+              body: JSON.stringify({ action: 'RESTORE_BACKUP', sessionToken: tok.token, fileId })
+            });
+            const json = await res.json();
+            if (!json || !json.ok) {
+              showToast((json && json.error) || 'Khôi phục thất bại.', 'error');
+              return;
+            }
+            lastKnownPartVersions = {};
+            await syncFromCloud(true);
+            showToast('Đã khôi phục dữ liệu thành công về mốc đã chọn!', 'success');
+          } catch (err) {
+            showToast('Lỗi mạng khi khôi phục bản sao lưu Drive.', 'error');
+          }
+        }
+      );
     }
 
     async function saveDriveFolderConfig() {
@@ -5805,18 +5823,9 @@ function jsonResponse_(obj, optCallback) {
       const folderVal = driveInput ? driveInput.value.trim() : '';
       appState.settings.driveFolderUrl = folderVal;
       updateDriveFolderBadgeUI();
-      saveState(true);
-      if (getCloudApiUrl()) {
-        showToast('Đang lưu cấu hình & tạo bản sao lưu hôm nay lên Drive...', 'info');
-        const ok = await pushAllToCloud(false);
-        if (ok) {
-          showToast(folderVal ? 'Đã lưu link thư mục Drive & xuất bản sao lưu hôm nay!' : 'Đã xóa cấu hình thư mục Drive.', 'success');
-        } else {
-          showToast('Đã lưu trên máy, nhưng chưa đồng bộ được lên Apps Script.', 'error');
-        }
-      } else {
-        showToast('Đã lưu link thư mục Drive vào cấu hình!', 'success');
-      }
+      saveState(true, false);
+      await applyServerOperation('UPDATE_SETTINGS', { settings: { driveFolderUrl: folderVal } });
+      showToast(folderVal ? 'Đã lưu link thư mục Drive!' : 'Đã xóa cấu hình thư mục Drive.', 'success');
     }
 
     async function saveCloudSyncConfig(e) {
@@ -5834,7 +5843,7 @@ function jsonResponse_(obj, optCallback) {
         appState.settings.driveFolderUrl = driveInput.value.trim();
         updateDriveFolderBadgeUI();
       }
-      saveState(true);
+      saveState(true, false);
       await syncFromCloud(true);
     }
 
@@ -5842,11 +5851,12 @@ function jsonResponse_(obj, optCallback) {
       if (!isSuperAdmin()) { showToast('Chỉ tài khoản Super Admin mới có quyền ngắt kết nối Cloud.', 'error'); return; }
       openConfirmModal(
         'Ngắt kết nối đồng bộ Google Sheets?',
-        'Hệ thống sẽ quay về lưu cục bộ trên trình duyệt. Dữ liệu đã lưu trên Google Sheets vẫn được giữ nguyên.',
+        'Hệ thống sẽ chuyển sang chế độ chỉ xem cục bộ trên trình duyệt.',
         () => {
           appState.settings.cloudApiUrl = '';
           lastKnownCloudTimestamp = '';
-          saveState(true);
+          lastKnownPartVersions = {};
+          saveState(true, false);
           renderSettingsCloudSync();
           showToast('Đã ngắt kết nối Google Sheets.', 'info');
         }
@@ -5856,7 +5866,7 @@ function jsonResponse_(obj, optCallback) {
     function copyAppsScriptCode() {
       if (navigator.clipboard && navigator.clipboard.writeText) {
         navigator.clipboard.writeText(APPS_SCRIPT_TEMPLATE)
-          .then(() => showToast('Đã sao chép toàn bộ mã Apps Script vào bộ nhớ tạm!', 'success'))
+          .then(() => showToast('Đã sao chép toàn bộ mã Apps Script V6 vào bộ nhớ tạm!', 'success'))
           .catch(() => fallbackCopyText(APPS_SCRIPT_TEMPLATE));
       } else {
         fallbackCopyText(APPS_SCRIPT_TEMPLATE);
@@ -5870,7 +5880,7 @@ function jsonResponse_(obj, optCallback) {
       ta.select();
       document.execCommand('copy');
       document.body.removeChild(ta);
-      showToast('Đã sao chép mã Apps Script!', 'success');
+      showToast('Đã sao chép mã Apps Script V6!', 'success');
     }
 
     // =========================================================================
@@ -5943,6 +5953,7 @@ function jsonResponse_(obj, optCallback) {
     // =========================================================================
     function initApp() {
       loadState();
+      refreshBaselinePartHashes();
       applyThemeAndBranding();
       populateLogMemberFilter();
       updateAuthUI();
@@ -5960,7 +5971,6 @@ function jsonResponse_(obj, optCallback) {
         });
       }
 
-      // Đóng modal khi bấm ra ngoài hoặc nhấn Escape (không cho đóng cổng loginModal khi chưa đăng nhập)
       ['changePasswordModal', 'memberModal', 'editCategoryModal', 'confirmModal', 'pwaInstallModal', 'purgeMemberModal'].forEach(id => {
         const modal = document.getElementById(id);
         if (modal) {
@@ -5988,20 +5998,34 @@ function jsonResponse_(obj, optCallback) {
         }
       });
 
-      // Khởi tạo đồng bộ trực tuyến Google Sheets nếu đã có phiên đăng nhập
       updateCloudSyncUI('ok');
-      const existingSess = getSessionCredentials();
-      if (!existingSess) {
+      const existingTok = getSessionTokenData();
+      if (!existingTok) {
         openLoginModal();
         fetchPublicBrandingForGate();
       } else if (getCloudApiUrl()) {
-        attemptLogin(existingSess.username, existingSess.password, true);
+        loadNoelEffectAfterAuth();
+        syncFromCloud(false);
       }
+
+      const handleResumeSync = () => {
+        if (appState.currentUser && getCloudApiUrl() && !isCloudSyncing) {
+          setStaleState(true);
+          syncFromCloud(false);
+        }
+      };
+
+      document.addEventListener('visibilitychange', () => {
+        if (!document.hidden) handleResumeSync();
+      });
+      window.addEventListener('focus', handleResumeSync);
+      window.addEventListener('online', handleResumeSync);
+
       setInterval(() => {
         if (appState.currentUser && getCloudApiUrl() && !document.hidden && !isCloudSyncing) {
           syncFromCloud(false);
         }
-      }, 120000);
+      }, 90000);
     }
 
     if ('serviceWorker' in navigator && (window.location.protocol === 'https:' || window.location.protocol === 'http:')) {
@@ -6015,6 +6039,6 @@ function jsonResponse_(obj, optCallback) {
 
       document.addEventListener('DOMContentLoaded', initApp);
   </script>
-  <script src="https://cydmedia-web.github.io/effect/noel.js" defer></script>
+  <script id="deferredNoelScript" data-deferred-src="https://cydmedia-web.github.io/effect/noel.js"></script>
 </body>
 </html>
