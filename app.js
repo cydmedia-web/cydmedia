@@ -6325,6 +6325,44 @@ function buildVietQrDeepLink(appId, info) {
   return `https://dl.vietqr.io/pay?${params.toString()}`;
 }
 
+function triggerBankTransferConfirmFlow(appId, info) {
+  const st = info || fundBankPayState;
+  if (!st) return;
+  const isAll = st.payMode === 'all' && st.unpaidCount > 1;
+  const amount = isAll ? st.unpaidTotal : st.monthlyAmount;
+  const monthToken = isAll ? `${st.unpaidCount} KY` : formatMonthVN(st.monthStr);
+  const addInfo = String(st.template || 'CYD QUY T{THANG} {MSSV}')
+    .replace(/\{THANG\}/gi, monthToken)
+    .replace(/\{MSSV\}/gi, st.mssv);
+
+  setPreferredBankApp(appId);
+  const clipPayload = `STK: ${st.accountNumber} | ${st.bankName || 'NH'} | ${formatVND(amount)} | ND: ${addInfo}`;
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(addInfo).catch(() => {});
+  }
+
+  const deepLink = buildVietQrDeepLink(appId, {
+    bankName: st.bankName,
+    accountNumber: st.accountNumber,
+    accountHolder: st.accountHolder,
+    amount,
+    addInfo
+  });
+
+  renderFundBankPayModalBody();
+  showToast('Đã sao chép nội dung CK & đang mở xác nhận chuyển khoản...', 'info');
+
+  if (deepLink) {
+    const a = document.createElement('a');
+    a.href = deepLink;
+    a.target = '_blank';
+    a.rel = 'noopener noreferrer';
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+  }
+}
+
 function openFundBankPayModal(opts = {}) {
   const cfg = getFundConfigSafe();
   const s = personalFundSummaryState;
@@ -6443,15 +6481,8 @@ function renderFundBankPayModalBody() {
       </div>
       <div class="grid grid-cols-3 gap-2">
         ${sortedApps.map(item => {
-          const dl = buildVietQrDeepLink(item.app, {
-            bankName: st.bankName,
-            accountNumber: st.accountNumber,
-            accountHolder: st.accountHolder,
-            amount,
-            addInfo
-          });
           const isPref = item.app === prefApp;
-          return `<a href="${escapeAttr(dl)}" target="_blank" rel="noopener noreferrer" data-act="fund-pick-bank-app" data-val="${escapeAttr(item.app)}" class="bank-app-chip ${isPref ? 'bank-app-chip-pref' : ''}">${isPref ? '★ ' : ''}${escapeHtml(item.label)}</a>`;
+          return `<button type="button" data-act="fund-pick-bank-app" data-val="${escapeAttr(item.app)}" class="bank-app-chip ${isPref ? 'bank-app-chip-pref' : ''}">${isPref ? '★ ' : ''}${escapeHtml(item.label)}</button>`;
         }).join('')}
       </div>
       <p class="text-xs text-slate-400 text-center">Trên máy tính, dùng điện thoại quét mã QR phía trên.</p>
@@ -7628,10 +7659,7 @@ function setupDelegatedAppEvents() {
         break;
       case 'fund-pick-bank-app': {
         const appId = el.getAttribute('data-val') || '';
-        if (appId) {
-          setPreferredBankApp(appId);
-          setTimeout(() => renderFundBankPayModalBody(), 120);
-        }
+        if (appId) triggerBankTransferConfirmFlow(appId, fundBankPayState);
         break;
       }
       case 'fund-goto-config':
