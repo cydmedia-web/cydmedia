@@ -5541,14 +5541,14 @@ async function copyAppsScriptCode() {
   }
 }
 
-function fallbackCopyText(text) {
+function fallbackCopyText(text, silent) {
   const ta = document.createElement('textarea');
   ta.value = text;
   document.body.appendChild(ta);
   ta.select();
   document.execCommand('copy');
   document.body.removeChild(ta);
-  showToast('Đã sao chép mã Apps Script V6!', 'success');
+  if (!silent) showToast('Đã sao chép mã Apps Script V6!', 'success');
 }
 
 
@@ -6107,11 +6107,11 @@ function copyTextToClipboard(text, successMsg) {
     navigator.clipboard.writeText(text)
       .then(() => showToast(successMsg || 'Đã sao chép!', 'success'))
       .catch(() => {
-        fallbackCopyText(text);
+        fallbackCopyText(text, true);
         showToast(successMsg || 'Đã sao chép!', 'success');
       });
   } else {
-    fallbackCopyText(text);
+    fallbackCopyText(text, true);
     showToast(successMsg || 'Đã sao chép!', 'success');
   }
 }
@@ -6267,19 +6267,19 @@ const VIETQR_BANK_DIRECTORY = [
   { bin: '546034', code: 'cake', name: 'Cake',        aliases: ['cake'] }
 ];
 
+// App NGƯỜI CHUYỂN đang dùng. autofill theo api.vietqr.io/v2/{android,ios}-app-deeplinks (kiểm tra 24/12/2026).
 const POPULAR_BANK_APPS = [
-  { app: 'vcb',  label: 'Vietcombank' },
-  { app: 'mb',   label: 'MB Bank' },
-  { app: 'tcb',  label: 'Techcombank' },
-  { app: 'bidv', label: 'BIDV' },
-  { app: 'icb',  label: 'VietinBank' },
-  { app: 'vba',  label: 'Agribank' },
-  { app: 'acb',  label: 'ACB' },
-  { app: 'vpb',  label: 'VPBank' },
-  { app: 'tpb',  label: 'TPBank' },
-  { app: 'stb',  label: 'Sacombank' },
-  { app: 'vib',  label: 'VIB' },
-  { app: 'momo', label: 'MoMo' }
+  { app: 'mb',    label: 'MB Bank',     autofill: true },
+  { app: 'icb',   label: 'VietinBank',  autofill: true },
+  { app: 'bidv',  label: 'BIDV',        autofill: true },
+  { app: 'acb',   label: 'ACB',         autofill: true },
+  { app: 'ocb',   label: 'OCB',         autofill: true },
+  { app: 'vcb',   label: 'Vietcombank', autofill: false },
+  { app: 'tcb',   label: 'Techcombank', autofill: false },
+  { app: 'vba',   label: 'Agribank',    autofill: false },
+  { app: 'vpb',   label: 'VPBank',      autofill: false },
+  { app: 'tpb',   label: 'TPBank',      autofill: false },
+  { app: 'vib-2', label: 'VIB',         autofill: false }
 ];
 
 let fundBankPayState = null;
@@ -6318,48 +6318,100 @@ function buildVietQrDeepLink(appId, info) {
   if (!bank || !stk || !appId) return '';
   const params = new URLSearchParams();
   params.set('app', String(appId));
-  params.set('ba', `${stk}@${bank.bin}`);
   if (Number(info.amount) > 0) params.set('am', String(Math.round(Number(info.amount))));
   if (info.addInfo) params.set('tn', String(info.addInfo).trim());
   if (info.accountHolder) params.set('bn', String(info.accountHolder).trim());
-  return `https://dl.vietqr.io/pay?${params.toString()}`;
+  // ba = STK@MÃ_NGÂN_HÀNG (không phải BIN), giữ nguyên ký tự @
+  let link = `https://dl.vietqr.io/pay?${params.toString()}&ba=${encodeURIComponent(stk)}@${bank.code}`;
+  if (/^https?:$/.test(window.location.protocol)) link += `&url=${window.location.origin}${window.location.pathname}`;
+  return link;
 }
 
+// Bỏ dấu tiếng Việt; KHÔNG cắt chuỗi để không mất MSSV
+function buildFundTransferNote(template, monthToken, mssv) {
+  return String(template || 'CYD QUY T{THANG} {MSSV}')
+    .replace(/\{THANG\}/gi, monthToken)
+    .replace(/\{MSSV\}/gi, mssv)
+    .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+    .replace(/đ/g, 'd').replace(/Đ/g, 'D')
+    .replace(/\s+/g, ' ').trim();
+}
+
+function getFundClientEnv() {
+  const ua = navigator.userAgent || '';
+  const ios = /iPhone|iPad|iPod/i.test(ua) || (/Macintosh/i.test(ua) && navigator.maxTouchPoints > 1);
+  const android = /Android/i.test(ua);
+  const inApp = /Zalo|FBAN|FBAV|FB_IAB|Instagram|Line\/|TikTok|musical_ly|; wv\)/i.test(ua);
+  return { ios, android, mobile: ios || android, inApp };
+}
+
+// Tạo sẵn file PNG để nút lưu/chia sẻ chạy ngay trong thao tác chạm (yêu cầu của iOS)
+let fundQrFile = null;
+let fundQrFileUrl = '';
+
+async function prepareFundQrFile(qrUrl) {
+  if (qrUrl === fundQrFileUrl) return;
+  fundQrFileUrl = qrUrl;
+  fundQrFile = null;
+  if (!qrUrl) return;
+  let objUrl = '';
+  try {
+    const res = await fetch(qrUrl);
+    if (!res.ok) throw new Error('QR ' + res.status);
+    objUrl = URL.createObjectURL(await res.blob());
+    const img = new Image();
+    await new Promise((ok, fail) => { img.onload = ok; img.onerror = fail; img.src = objUrl; });
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.max(img.naturalWidth || 0, 540);
+    canvas.height = Math.round(canvas.width * ((img.naturalHeight || 640) / (img.naturalWidth || 540)));
+    const ctx = canvas.getContext('2d');
+    ctx.fillStyle = '#fff';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+    const png = await new Promise(ok => canvas.toBlob(ok, 'image/png'));
+    if (png && fundQrFileUrl === qrUrl) fundQrFile = new File([png], 'VietQR_CYD_Media.png', { type: 'image/png' });
+  } catch (e) {
+    if (fundQrFileUrl === qrUrl) fundQrFileUrl = '';
+  } finally {
+    if (objUrl) URL.revokeObjectURL(objUrl);
+  }
+}
+
+function saveFundQrImage(qrUrl) {
+  if (!fundQrFile || fundQrFileUrl !== qrUrl) {
+    window.open(qrUrl, '_blank', 'noopener');
+    showToast('Nhấn giữ ảnh QR để lưu, hoặc chụp màn hình.', 'info');
+    return;
+  }
+  if (getFundClientEnv().ios && navigator.canShare && navigator.canShare({ files: [fundQrFile] })) {
+    navigator.share({ files: [fundQrFile] }).catch(() => {});
+    return;
+  }
+  const href = URL.createObjectURL(fundQrFile);
+  const a = document.createElement('a');
+  a.href = href;
+  a.download = fundQrFile.name;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(href), 10000);
+  showToast('Đã tải ảnh QR. Mở app ngân hàng → Quét QR → chọn ảnh.', 'success');
+}
+
+// Chỉ ghi nhớ app + sao chép. Việc mở app do chính thẻ <a> người dùng chạm thực hiện,
+// nên KHÔNG render lại modal ở đây (thẻ <a> bị gỡ thì trình duyệt không mở link).
 function triggerBankTransferConfirmFlow(appId, info) {
   const st = info || fundBankPayState;
   if (!st) return;
+  const item = POPULAR_BANK_APPS.find(x => x.app === appId);
+  if (!item) return;
   const isAll = st.payMode === 'all' && st.unpaidCount > 1;
-  const amount = isAll ? st.unpaidTotal : st.monthlyAmount;
   const monthToken = isAll ? `${st.unpaidCount} KY` : formatMonthVN(st.monthStr);
-  const addInfo = String(st.template || 'CYD QUY T{THANG} {MSSV}')
-    .replace(/\{THANG\}/gi, monthToken)
-    .replace(/\{MSSV\}/gi, st.mssv);
-
   setPreferredBankApp(appId);
-  const clipPayload = `STK: ${st.accountNumber} | ${st.bankName || 'NH'} | ${formatVND(amount)} | ND: ${addInfo}`;
-  if (navigator.clipboard && navigator.clipboard.writeText) {
-    navigator.clipboard.writeText(addInfo).catch(() => {});
-  }
-
-  const deepLink = buildVietQrDeepLink(appId, {
-    bankName: st.bankName,
-    accountNumber: st.accountNumber,
-    accountHolder: st.accountHolder,
-    amount,
-    addInfo
-  });
-
-  renderFundBankPayModalBody();
-  showToast('Đã sao chép nội dung CK & đang mở xác nhận chuyển khoản...', 'info');
-
-  if (deepLink) {
-    const a = document.createElement('a');
-    a.href = deepLink;
-    a.target = '_blank';
-    a.rel = 'noopener noreferrer';
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
+  if (item.autofill) {
+    copyTextToClipboard(buildFundTransferNote(st.template, monthToken, st.mssv), 'Đang mở app. Đã sao chép nội dung CK để dự phòng.');
+  } else {
+    copyTextToClipboard(String(st.accountNumber), 'Đã sao chép STK. App này không tự điền: hãy dán STK hoặc quét ảnh QR.');
   }
 }
 
@@ -6425,9 +6477,8 @@ function renderFundBankPayModalBody() {
   const isAll = st.payMode === 'all' && st.unpaidCount > 1;
   const amount = isAll ? st.unpaidTotal : st.monthlyAmount;
   const monthToken = isAll ? `${st.unpaidCount} KY` : formatMonthVN(st.monthStr);
-  const addInfo = String(st.template || 'CYD QUY T{THANG} {MSSV}')
-    .replace(/\{THANG\}/gi, monthToken)
-    .replace(/\{MSSV\}/gi, st.mssv);
+  const addInfo = buildFundTransferNote(st.template, monthToken, st.mssv);
+  const env = getFundClientEnv();
 
   if (sub) {
     sub.textContent = `${st.bankName || 'Ngân hàng'} • ${st.accountNumber} • ${formatVND(amount)}`;
@@ -6446,8 +6497,6 @@ function renderFundBankPayModalBody() {
   const sortedApps = POPULAR_BANK_APPS.slice().sort((a, b) => {
     if (a.app === prefApp) return -1;
     if (b.app === prefApp) return 1;
-    if (bankInfo && a.app === bankInfo.code) return -1;
-    if (bankInfo && b.app === bankInfo.code) return 1;
     return 0;
   });
 
@@ -6463,9 +6512,8 @@ function renderFundBankPayModalBody() {
       <div class="vietqr-img-box shadow-sm">
         <img src="${escapeAttr(qrUrl)}" alt="Mã VietQR đóng quỹ" />
       </div>
-      <div class="flex items-center justify-center gap-2 flex-wrap">
-        <a href="${escapeAttr(qrUrl)}" target="_blank" rel="noopener noreferrer" download="VietQR_CYD_Media.png" class="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold">⬇ Mở / Lưu ảnh QR</a>
-      </div>
+      <button type="button" data-act="fund-save-qr" data-val="${escapeAttr(qrUrl)}" class="bank-qr-save">⬇ Lưu ảnh QR</button>
+      <p class="bank-pay-hint">Dự phòng cho mọi app: lưu ảnh → mở app ngân hàng → Quét QR → chọn ảnh từ thư viện.</p>
     </div>
   ` : `
     <div class="p-3.5 rounded-2xl bg-amber-50 border border-amber-200 text-xs text-amber-800">
@@ -6473,21 +6521,38 @@ function renderFundBankPayModalBody() {
     </div>
   `;
 
-  const appsGridHtml = bankInfo ? `
+  const chipHtml = item => {
+    const isPref = item.app === prefApp;
+    const link = buildVietQrDeepLink(item.app, {
+      bankName: st.bankName,
+      accountNumber: st.accountNumber,
+      accountHolder: st.accountHolder,
+      amount,
+      addInfo
+    });
+    return `<a href="${escapeAttr(link)}" target="_blank" rel="noopener" data-act="fund-pick-bank-app" data-val="${escapeAttr(item.app)}" class="bank-app-chip ${isPref ? 'bank-app-chip-pref' : ''}">${isPref ? '★ ' : ''}${escapeHtml(item.label)}</a>`;
+  };
+
+  let appsGridHtml = '';
+  if (bankInfo && !env.mobile) {
+    appsGridHtml = `<p class="bank-pay-hint">Trên máy tính: dùng app ngân hàng trên điện thoại để quét mã QR phía trên.</p>`;
+  } else if (bankInfo) {
+    appsGridHtml = `
     <div class="space-y-2">
-      <div class="flex items-center justify-between gap-2">
-        <span class="text-xs font-extrabold text-slate-800">Mở nhanh App Ngân hàng (1 chạm)</span>
-        <span class="text-xs text-slate-400">Tự điền STK &amp; nội dung</span>
-      </div>
-      <div class="grid grid-cols-3 gap-2">
-        ${sortedApps.map(item => {
-          const isPref = item.app === prefApp;
-          return `<button type="button" data-act="fund-pick-bank-app" data-val="${escapeAttr(item.app)}" class="bank-app-chip ${isPref ? 'bank-app-chip-pref' : ''}">${isPref ? '★ ' : ''}${escapeHtml(item.label)}</button>`;
-        }).join('')}
-      </div>
-      <p class="text-xs text-slate-400 text-center">Trên máy tính, dùng điện thoại quét mã QR phía trên.</p>
-    </div>
-  ` : '';
+      ${env.inApp ? `
+        <div class="bank-pay-warn">
+          Bạn đang mở trang trong một ứng dụng khác (Zalo, Facebook…) nên có thể không mở được app ngân hàng. Chọn ⋯ → “Mở bằng trình duyệt” (${env.ios ? 'Safari' : 'Chrome'}).
+          <button type="button" data-act="fund-copy-link" class="bank-qr-save">Copy link trang</button>
+        </div>
+      ` : ''}
+      <span class="text-xs font-extrabold text-slate-800">Chọn app ngân hàng BẠN đang dùng</span>
+      <p class="bank-pay-hint">Hỗ trợ tự điền (bạn vẫn kiểm tra và xác nhận trong app):</p>
+      <div class="grid grid-cols-3 gap-2">${sortedApps.filter(x => x.autofill).map(chipHtml).join('')}</div>
+      <p class="bank-pay-hint">Không tự điền (dùng ảnh QR hoặc Copy):</p>
+      <div class="grid grid-cols-3 gap-2">${sortedApps.filter(x => !x.autofill).map(chipHtml).join('')}</div>
+      <p class="bank-pay-hint">Chỉ thấy trang web hoặc kho ứng dụng? Quay lại đây và dùng ảnh QR.</p>
+    </div>`;
+  }
 
   body.innerHTML = `
     ${modeSwitchHtml}
@@ -6515,6 +6580,7 @@ function renderFundBankPayModalBody() {
         <span class="text-slate-500 shrink-0">Nội dung CK</span>
         <strong class="font-mono text-slate-900 text-right truncate">${escapeHtml(addInfo)}</strong>
       </div>
+      ${addInfo.length > 25 ? `<p class="bank-pay-hint">Nội dung dài hơn 25 ký tự, một số app có thể cắt bớt. Kiểm tra còn đủ MSSV trước khi xác nhận.</p>` : ''}
       <div class="flex items-center gap-2 pt-2">
         <button type="button" data-act="fund-copy-stk" data-val="${escapeAttr(st.accountNumber)}" class="flex-1 py-2 rounded-xl btn-theme text-xs font-bold cursor-pointer">📋 Copy STK</button>
         <button type="button" data-act="fund-copy-note" data-val="${escapeAttr(addInfo)}" class="flex-1 py-2 rounded-xl bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 text-xs font-bold cursor-pointer">Copy nội dung</button>
@@ -6522,6 +6588,7 @@ function renderFundBankPayModalBody() {
     </div>
     ${appsGridHtml}
   `;
+  prepareFundQrFile(qrUrl);
 }
 
 function renderFundBankCard(monthStr, unpaidCount) {
@@ -6531,9 +6598,7 @@ function renderFundBankCard(monthStr, unpaidCount) {
   const canManage = canManageFund();
   const linked = findLinkedMemberForUser(appState.currentUser);
   const sampleMssv = linked ? linked.mssv : 'MSSV';
-  const transferNote = String(cfg.transferTemplate || 'CYD QUY T{THANG} {MSSV}')
-    .replace(/\{THANG\}/gi, formatMonthVN(monthStr))
-    .replace(/\{MSSV\}/gi, sampleMssv);
+  const transferNote = buildFundTransferNote(cfg.transferTemplate, formatMonthVN(monthStr), sampleMssv);
   const statusBadge = buildDueStatusBadge(monthStr, cfg.dueDay, unpaidCount);
 
   if (!cfg.accountNumber) {
@@ -7662,6 +7727,12 @@ function setupDelegatedAppEvents() {
         if (appId) triggerBankTransferConfirmFlow(appId, fundBankPayState);
         break;
       }
+      case 'fund-save-qr':
+        saveFundQrImage(el.getAttribute('data-val') || '');
+        break;
+      case 'fund-copy-link':
+        copyTextToClipboard(window.location.origin + window.location.pathname, 'Đã sao chép link. Dán vào Safari/Chrome.');
+        break;
       case 'fund-goto-config':
         switchFundSubtab('config');
         break;
