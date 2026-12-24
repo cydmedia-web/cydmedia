@@ -24,8 +24,26 @@ const PERMISSION_LABELS = {
   attendance: 'Điểm danh',
   deleteLogs: 'Xóa nhật ký',
   manageSettings: 'Cài đặt giao diện/quy chế',
-  manageAccounts: 'Quản lý tài khoản'
+  manageAccounts: 'Quản lý tài khoản',
+  manageFund: 'Quản lý quỹ CLB (Thủ quỹ)'
 };
+
+const FUND_CATEGORIES_IN = ['Quỹ tháng', 'Tài trợ / Ủng hộ', 'Doanh thu / Sự kiện', 'Hoàn ứng', 'Số dư đầu kỳ', 'Thu khác'];
+const FUND_CATEGORIES_OUT = ['Đạo cụ / Thiết bị', 'In ấn / Truyền thông', 'Nước uống / Hậu cần', 'Quà / Khen thưởng', 'Tạm ứng', 'Chi khác'];
+
+function getDefaultFundConfig() {
+  return {
+    monthlyAmount: 20000,
+    dueDay: 10,
+    startMonth: getLocalMonthString(),
+    bankName: '',
+    accountNumber: '',
+    accountHolder: '',
+    transferTemplate: 'CYD QUY T{THANG} {MSSV}',
+    exemptByMonth: {},
+    receiptFolderName: 'Hoa_Don_Quy'
+  };
+}
 
 const MEMBER_TYPE_STYLES = {
   'Chính thức': 'bg-emerald-50 text-emerald-700 border-emerald-200',
@@ -54,7 +72,7 @@ function getDefaultAccounts() {
       permissions: {
         addP: true, addR: true, addD: true,
         manageMembers: true, attendance: true, deleteLogs: true,
-        manageSettings: true, manageAccounts: true
+        manageSettings: true, manageAccounts: true, manageFund: true
       }
     },
     {
@@ -68,7 +86,7 @@ function getDefaultAccounts() {
       permissions: {
         addP: true, addR: true, addD: true,
         manageMembers: true, attendance: true, deleteLogs: true,
-        manageSettings: true, manageAccounts: true
+        manageSettings: true, manageAccounts: true, manageFund: true
       }
     }
   ];
@@ -138,6 +156,7 @@ const UI_LABEL_GROUPS = [
       { key: 'tabScoring', label: 'Tên Tab 4 (Sau đăng nhập)', defaultVal: 'Nhập điểm' },
       { key: 'tabMembers', label: 'Tên Tab 5 (Sau đăng nhập)', defaultVal: 'Thêm TV - Loại TV' },
       { key: 'tabAttendance', label: 'Tên Tab 6 (Sau đăng nhập)', defaultVal: 'Điểm danh' },
+      { key: 'tabFund', label: 'Tên Tab Quỹ CLB (BCN / Thủ quỹ)', defaultVal: 'Quỹ CLB' },
       { key: 'tabSettings', label: 'Tên Tab 7 (Sau đăng nhập)', defaultVal: 'Cài đặt hệ thống' }
     ]
   },
@@ -176,6 +195,7 @@ tabRules: 'Quy chế',
 tabScoring: 'Nhập điểm',
 tabMembers: 'Cập nhật TV',
 tabAttendance: 'Điểm danh',
+tabFund: 'Quỹ Media',
 tabSettings: 'Cài đặt hệ thống',
 kpiTotal: 'Tổng thành viên',
 kpiAvg: 'Điểm trung bình (ĐTB)',
@@ -302,6 +322,8 @@ let appState = {
   logs: [],
   attendanceSessions: [],
   accounts: [],
+  fundTransactions: [],
+  fundConfig: getDefaultFundConfig(),
   settings: getDefaultSettings(),
   currentUser: null,
   activeTab: 'ranking',
@@ -357,7 +379,7 @@ function syncMemberAccounts(membersList, accountsList) {
         permissions: {
           addP: false, addR: false, addD: false,
           manageMembers: false, attendance: false, deleteLogs: false,
-          manageSettings: false, manageAccounts: false
+          manageSettings: false, manageAccounts: false, manageFund: false
         }
       });
     } else if (!acc.isSuperAdmin) {
@@ -477,6 +499,9 @@ function loadState() {
         appState.members = parsed.members;
         appState.logs = parsed.logs;
         appState.attendanceSessions = Array.isArray(parsed.attendanceSessions) ? parsed.attendanceSessions : [];
+        appState.fundTransactions = Array.isArray(parsed.fundTransactions) ? parsed.fundTransactions : [];
+        appState.fundConfig = { ...getDefaultFundConfig(), ...((parsed.fundConfig && typeof parsed.fundConfig === 'object') ? parsed.fundConfig : {}) };
+        publicFundLogsState = Array.isArray(parsed.publicFundLogs) ? parsed.publicFundLogs : [];
         appState.accounts = syncMemberAccounts(appState.members, (Array.isArray(parsed.accounts) && parsed.accounts.length > 0) ? parsed.accounts : getDefaultAccounts());
         appState.settings = {
           ...defSet,
@@ -495,9 +520,12 @@ function loadState() {
           String(a.username || '').toLowerCase() === String(tok.username || '').toLowerCase() &&
           a.active !== false
         );
-        if (matched) {
+        if (matched && String(matched.username || '').toLowerCase() === String(tok.username || '').toLowerCase()) {
           appState.currentUser = matched;
           return;
+        } else {
+          // Xóa cache cũ nếu không khớp token hiện tại
+          sessionStorage.removeItem(STORAGE_KEY + '_session');
         }
       }
     }
@@ -508,6 +536,8 @@ function loadState() {
   appState.members = [];
   appState.logs = [];
   appState.attendanceSessions = [];
+  appState.fundTransactions = [];
+  appState.fundConfig = getDefaultFundConfig();
   appState.accounts = getDefaultAccounts();
   appState.settings = defSet;
   appState.currentUser = null;
@@ -516,7 +546,7 @@ function loadState() {
 function updateGlobalUndoRedoUI() {
   const btnUndo = document.getElementById('btnGlobalUndo');
   const btnRedo = document.getElementById('btnGlobalRedo');
-  const canEdit = ['addP', 'addR', 'addD', 'manageMembers', 'deleteLogs', 'attendance'].some(k => hasPerm(k));
+  const canEdit = ['addP', 'addR', 'addD', 'manageMembers', 'deleteLogs', 'attendance', 'manageFund'].some(k => hasPerm(k));
   const row = document.getElementById('toolsUndoRedoRow');
   if (row) row.classList.toggle('hidden', !canEdit);
   [btnUndo, btnRedo].forEach(b => {
@@ -542,6 +572,7 @@ function refreshAfterUndoRedo() {
   renderRanking();
   renderLogs();
   if (appState.activeTab === 'members') renderMembersTab();
+  if (appState.activeTab === 'fund') renderFundTab();
 }
 
 // Hoàn tác đúng thao tác của chính phiên hiện tại (không khôi phục snapshot của người khác)
@@ -581,6 +612,24 @@ async function performGlobalUndo() {
       mySessionOpRedoStack.push({ type: 'UPDATE_MEMBER', prevMember: current, redoOf: lastOp.prevMember });
       showToast('↶ Đã hoàn tác cập nhật thành viên của bạn!', 'info');
     }
+  } else if (lastOp.type === 'ADD_FUND_TX' && lastOp.txId) {
+    const res = await applyServerOperation('DELETE_FUND_TX', { txId: lastOp.txId });
+    if (res && res.ok) {
+      mySessionOpRedoStack.push({ type: 'ADD_FUND_TX', txId: lastOp.txId });
+      showToast('↶ Đã hoàn tác phiếu quỹ vừa ghi!', 'info');
+    }
+  } else if (lastOp.type === 'ADD_FUND_BATCH' && Array.isArray(lastOp.txIds)) {
+    for (const tid of lastOp.txIds) {
+      await applyServerOperation('DELETE_FUND_TX', { txId: tid });
+    }
+    mySessionOpRedoStack.push({ type: 'ADD_FUND_BATCH', txIds: lastOp.txIds });
+    showToast(`↶ Đã hoàn tác lô ${lastOp.txIds.length} phiếu đóng quỹ!`, 'info');
+  } else if (lastOp.type === 'DELETE_FUND_TX' && lastOp.txId) {
+    const res = await applyServerOperation('RESTORE_FUND_TX', { txId: lastOp.txId });
+    if (res && res.ok) {
+      mySessionOpRedoStack.push({ type: 'DELETE_FUND_TX', txId: lastOp.txId });
+      showToast('↶ Đã khôi phục phiếu quỹ vừa xóa!', 'info');
+    }
   }
   updateGlobalUndoRedoUI();
   refreshAfterUndoRedo();
@@ -619,6 +668,24 @@ async function performGlobalRedo() {
       mySessionOpUndoStack.push({ type: 'UPDATE_MEMBER', prevMember: before });
       showToast('↷ Đã làm lại cập nhật thành viên!', 'info');
     }
+  } else if (op.type === 'ADD_FUND_TX' && op.txId) {
+    const res = await applyServerOperation('RESTORE_FUND_TX', { txId: op.txId });
+    if (res && res.ok) {
+      mySessionOpUndoStack.push({ type: 'ADD_FUND_TX', txId: op.txId });
+      showToast('↷ Đã làm lại phiếu quỹ!', 'info');
+    }
+  } else if (op.type === 'ADD_FUND_BATCH' && Array.isArray(op.txIds)) {
+    for (const tid of op.txIds) {
+      await applyServerOperation('RESTORE_FUND_TX', { txId: tid });
+    }
+    mySessionOpUndoStack.push({ type: 'ADD_FUND_BATCH', txIds: op.txIds });
+    showToast(`↷ Đã làm lại lô ${op.txIds.length} phiếu đóng quỹ!`, 'info');
+  } else if (op.type === 'DELETE_FUND_TX' && op.txId) {
+    const res = await applyServerOperation('DELETE_FUND_TX', { txId: op.txId });
+    if (res && res.ok) {
+      mySessionOpUndoStack.push({ type: 'DELETE_FUND_TX', txId: op.txId });
+      showToast('↷ Đã làm lại xóa phiếu quỹ!', 'info');
+    }
   }
   updateGlobalUndoRedoUI();
   refreshAfterUndoRedo();
@@ -636,6 +703,9 @@ function saveState(skipCloudPush = false, recordUndo = false) {
       members: appState.members,
       logs: appState.logs,
       attendanceSessions: appState.attendanceSessions,
+      fundTransactions: appState.fundTransactions,
+      fundConfig: appState.fundConfig,
+      publicFundLogs: publicFundLogsState,
       accounts: appState.accounts,
       settings: appState.settings,
       partVersions: lastKnownPartVersions,
@@ -676,6 +746,28 @@ function canAccessScoring() {
 
 function canAccessSettings() {
   return hasPerm('manageSettings') || hasPerm('manageAccounts');
+}
+
+function canViewFund() {
+  return hasPerm('manageFund');
+}
+
+let memberPrivacyMap = {};
+let personalFundSummaryState = null;
+let publicFundLogsState = [];
+let fundReminderDismissedMonth = '';
+
+function canViewMemberHistory(memberId) {
+  if (!memberId) return true;
+  if (isSuperAdmin()) return true;
+  const linked = findLinkedMemberForUser(appState.currentUser);
+  if (linked && linked.id === memberId) return true;
+  if (memberPrivacyMap && memberPrivacyMap[memberId] === false) return false;
+  return true;
+}
+
+function canManageFund() {
+  return hasPerm('manageFund');
 }
 
 function isSuperAdmin() {
@@ -751,6 +843,8 @@ function applyCloudPayloadAfterAuth(json) {
     appState.members = [];
     appState.logs = [];
     appState.attendanceSessions = [];
+    appState.fundTransactions = [];
+    appState.fundConfig = getDefaultFundConfig();
     appState.accounts = [];
     appState.currentUser = json.user || {
       username: (sessionTokenState && sessionTokenState.username) || '',
@@ -769,6 +863,8 @@ function applyCloudPayloadAfterAuth(json) {
   appState.members = Array.isArray(payloadData.members) ? payloadData.members : [];
   appState.logs = Array.isArray(payloadData.logs) ? payloadData.logs : [];
   appState.attendanceSessions = Array.isArray(payloadData.attendanceSessions) ? payloadData.attendanceSessions : [];
+  appState.fundTransactions = Array.isArray(payloadData.fundTransactions) ? payloadData.fundTransactions : [];
+  appState.fundConfig = { ...getDefaultFundConfig(), ...((payloadData.fundConfig && typeof payloadData.fundConfig === 'object') ? payloadData.fundConfig : {}) };
   const rawAccs = (Array.isArray(payloadData.accounts) && payloadData.accounts.length > 0)
     ? payloadData.accounts
     : (json.user ? [json.user] : getDefaultAccounts());
@@ -791,6 +887,9 @@ function applyCloudPayloadAfterAuth(json) {
     return { ok: false, error: 'Tài khoản không hợp lệ hoặc đã bị khóa.' };
   }
 
+  if (json.memberPrivacy && typeof json.memberPrivacy === 'object') memberPrivacyMap = json.memberPrivacy;
+  if (json.personalFundSummary !== undefined) personalFundSummaryState = json.personalFundSummary;
+  if (Array.isArray(json.publicFundLogs)) publicFundLogsState = json.publicFundLogs;
   appState.currentUser = userObj;
   isDataStale = false;
   refreshBaselinePartHashes();
@@ -876,6 +975,7 @@ async function attemptLogin(username, password, silent = false, trustOfficeDevic
     if (!silent) {
       showToast(`Xin chào ${appState.currentUser.displayName}!`, 'success');
     }
+    maybeShowFundReminderModal();
     return true;
   } catch (err) {
     console.warn('Lỗi xác thực đăng nhập:', err);
@@ -1018,10 +1118,17 @@ function logoutUser(skipServerLogout = false) {
   clearSessionToken();
   mySessionOpUndoStack = [];
   mySessionOpRedoStack = [];
+  memberPrivacyMap = {};
+  personalFundSummaryState = null;
+  publicFundLogsState = [];
+  fundReminderDismissedMonth = '';
+  closeFundReminderModal();
   appState.currentUser = null;
   appState.members = [];
   appState.logs = [];
   appState.attendanceSessions = [];
+  appState.fundTransactions = [];
+  appState.fundConfig = getDefaultFundConfig();
   appState.accounts = getDefaultAccounts();
   appState.settings = {
     ...getDefaultSettings(),
@@ -1183,6 +1290,8 @@ function renderProfileModalContent() {
     </div>
 
     ${memberScoreHtml}
+
+    ${buildProfilePrivacyAndFundHtml(u, linkedMem)}
 
     <div class="space-y-2">
       <div class="text-xs font-bold text-slate-700">Quyền hạn tài khoản:</div>
@@ -1366,19 +1475,18 @@ function updateAuthUI() {
   const showScoring = canAccessScoring();
   const showMembers = hasPerm('manageMembers');
   const showAttendance = hasPerm('attendance');
+  const showFund = canViewFund();
   const showSettings = canAccessSettings();
-  const hasAnyAdmin = showScoring || showMembers || showAttendance || showSettings;
+  const hasAnyAdmin = showScoring || showMembers || showAttendance || showFund || showSettings;
 
   toggleEl('sidebarAdminGroup', hasAnyAdmin);
   toggleEl('tab-btn-scoring', showScoring);
   toggleEl('tab-btn-members', showMembers);
   toggleEl('tab-btn-attendance', showAttendance);
+  toggleEl('tab-btn-fund', showFund);
   toggleEl('tab-btn-settings', showSettings);
 
-  toggleEl('mnav-scoring', showScoring);
-  toggleEl('mnav-attendance', showAttendance);
-  toggleEl('msheet-members', showMembers);
-  toggleEl('msheet-settings', showSettings);
+  renderMobileBottomNavAndSheet();
 
   toggleEl('btnEditRulesShortcut', hasPerm('manageSettings'));
   toggleEl('btnShortcutEditCats', hasPerm('manageSettings'));
@@ -1388,6 +1496,7 @@ function updateAuthUI() {
   if (appState.activeTab === 'scoring') renderScoringTab();
   if (appState.activeTab === 'members') renderMembersTab();
   if (appState.activeTab === 'attendance') renderAttendanceTab();
+  if (appState.activeTab === 'fund') renderFundTab();
   if (appState.activeTab === 'settings') renderSettingsTab();
 }
 
@@ -1759,6 +1868,7 @@ const TAB_TITLE_MAP = {
   scoring: { labelKey: 'tabScoring', fallback: 'Nhập điểm' },
   members: { labelKey: 'tabMembers', fallback: 'Quản lý thành viên' },
   attendance: { labelKey: 'tabAttendance', fallback: 'Điểm danh' },
+  fund: { labelKey: 'tabFund', fallback: 'Quỹ Media' },
   settings: { labelKey: 'tabSettings', fallback: 'Cài đặt hệ thống' }
 };
 
@@ -1785,10 +1895,211 @@ function updateTopbarTitle(tabId) {
   el.textContent = (meta.labelKey && customLabels[meta.labelKey]) || (meta.labelKey && defaults[meta.labelKey]) || meta.fallback;
 }
 
+
+const MOBILE_NAV_META = {
+  ranking: {
+    label: 'Thông tin',
+    fullLabel: 'Thông tin chung',
+    sheetTitle: '📊 Thông tin chung',
+    sheetSub: 'Bảng xếp hạng & KPI CLB',
+    icon: '<svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/></svg>'
+  },
+  logs: {
+    label: 'Nhật ký',
+    fullLabel: 'Nhật ký điểm & quỹ',
+    sheetTitle: '🕒 Nhật ký',
+    sheetSub: 'Nhật ký điểm & Nhật ký quỹ',
+    icon: '<svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>'
+  },
+  rules: {
+    label: 'Quy chế',
+    fullLabel: 'Quy chế',
+    sheetTitle: '📜 Quy chế',
+    sheetSub: 'Công thức & bảng điểm',
+    icon: '<svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>'
+  },
+  scoring: {
+    label: 'Nhập điểm',
+    fullLabel: 'Nhập điểm',
+    sheetTitle: '✏️ Nhập điểm',
+    sheetSub: 'Ghi nhận điểm P, R, D',
+    icon: '<svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>'
+  },
+  attendance: {
+    label: 'Điểm danh',
+    fullLabel: 'Điểm danh',
+    sheetTitle: '✅ Điểm danh',
+    sheetSub: 'Điểm danh buổi sinh hoạt',
+    icon: '<svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4"/></svg>'
+  },
+  members: {
+    label: 'Quản lý TV',
+    fullLabel: 'Quản lý TV',
+    sheetTitle: '👥 Quản lý TV',
+    sheetSub: 'Thêm, sửa, trạng thái',
+    icon: '<svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z"/></svg>'
+  },
+  fund: {
+    label: 'Quỹ Media',
+    fullLabel: 'Quỹ Media',
+    sheetTitle: '💰 Quỹ Media',
+    sheetSub: 'Thu chi & đóng quỹ 20k/tháng',
+    icon: '<svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z"/></svg>'
+  },
+  settings: {
+    label: 'Cài đặt',
+    fullLabel: 'Cài đặt hệ thống',
+    sheetTitle: '⚙️ Cài đặt',
+    sheetSub: 'Tài khoản, màu sắc, Cloud',
+    icon: '<svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/><path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/></svg>'
+  },
+  profile: {
+    label: 'Tài khoản',
+    fullLabel: 'Tài khoản cá nhân',
+    sheetTitle: '👤 Tài khoản',
+    sheetSub: 'Hồ sơ, đóng quỹ & riêng tư',
+    icon: '<svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"/></svg>'
+  },
+  more: {
+    label: 'Menu',
+    fullLabel: 'Menu chức năng',
+    icon: '<svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16"/></svg>'
+  }
+};
+
+function getMobileNavLayoutForUser() {
+  const showScoring = canAccessScoring();
+  const showAttendance = hasPerm('attendance');
+  const showMembers = hasPerm('manageMembers');
+  const showFund = canViewFund();
+  const showSettings = canAccessSettings();
+  const hasOtherBcnPerms = showScoring || showAttendance || showMembers || showSettings;
+
+  // 1. Super Admin: Thông tin chung > Nhập điểm > Điểm danh > Quỹ Media > Menu
+  if (isSuperAdmin()) {
+    return {
+      bar: ['ranking', 'scoring', 'attendance', 'fund', 'more'],
+      sheet: ['logs', 'rules', 'members', 'settings', 'profile', 'pwa']
+    };
+  }
+
+  // 2. Thủ quỹ thuần (chỉ có manageFund, không có quyền BCN khác):
+  // Thông tin chung > Nhật ký > Quỹ Media > Tài khoản > Menu
+  if (showFund && !hasOtherBcnPerms) {
+    return {
+      bar: ['ranking', 'logs', 'fund', 'profile', 'more'],
+      sheet: ['rules', 'changepwd', 'pwa']
+    };
+  }
+
+  // 3. CTV BCN: Thông tin chung > Nhật ký > [ưu tiên: Nhập điểm > Quỹ Media (nếu có) > Điểm danh > Quản lý TV (nếu có thủ quỹ thì chèn vào menu)] > Menu
+  if (hasOtherBcnPerms) {
+    const bcnPriority = [];
+    if (showScoring) bcnPriority.push('scoring');
+    if (showFund) bcnPriority.push('fund');
+    if (showAttendance) bcnPriority.push('attendance');
+    if (showMembers) bcnPriority.push('members');
+    if (showSettings) bcnPriority.push('settings');
+
+    const bar = ['ranking', 'logs'];
+    const overflow = [];
+    bcnPriority.forEach(k => {
+      if (bar.length < 4) bar.push(k);
+      else overflow.push(k);
+    });
+    // Đảm bảo tối thiểu 5 công cụ (kể cả Menu)
+    if (bar.length < 4) bar.push('rules');
+    if (bar.length < 4) bar.push('profile');
+    bar.push('more');
+
+    const sheet = [...overflow];
+    if (!bar.includes('rules')) sheet.push('rules');
+    if (!bar.includes('profile')) sheet.push('profile');
+    sheet.push('pwa');
+    return { bar, sheet };
+  }
+
+  // 4. Thành viên thường: Thông tin chung > Nhật ký > Quy chế > Tài khoản > Menu
+  return {
+    bar: ['ranking', 'logs', 'rules', 'profile', 'more'],
+    sheet: ['changepwd', 'pwa']
+  };
+}
+
+function renderMobileBottomNavAndSheet() {
+  const barEl = document.getElementById('mobileBottomNavBar');
+  const gridEl = document.getElementById('mobileMoreSheetGrid');
+  if (!barEl || !gridEl) return;
+
+  const layout = getMobileNavLayoutForUser();
+  const activeTab = appState.activeTab || 'ranking';
+  const activeInBar = layout.bar.includes(activeTab);
+
+  barEl.innerHTML = layout.bar.map(key => {
+    const meta = MOBILE_NAV_META[key];
+    if (!meta) return '';
+    const isMore = key === 'more';
+    const isProfile = key === 'profile';
+    const isActive = isMore ? !activeInBar : (key === activeTab);
+    const act = isMore ? 'mnav-more' : (isProfile ? 'mnav-profile' : 'mnav-tab');
+    return `
+      <button type="button" data-act="${act}" ${!isMore && !isProfile ? `data-tab="${escapeAttr(key)}"` : ''} id="mnav-${escapeAttr(key)}" class="mnav-btn name-pill-btn cursor-pointer ${isActive ? 'bottom-nav-active' : ''}" aria-label="${escapeAttr(meta.fullLabel)}">
+        ${meta.icon}
+        <span class="name-pill-label">${escapeHtml(meta.label)}</span>
+      </button>
+    `;
+  }).join('');
+
+  gridEl.innerHTML = layout.sheet.map(key => {
+    if (key === 'pwa') {
+      return `
+        <button type="button" data-act="msheet-pwa" class="p-3.5 rounded-2xl bg-theme-soft border border-theme-soft text-left cursor-pointer">
+          <div class="text-sm font-bold text-theme">📲 Cài App</div>
+          <div class="text-xs text-slate-600 mt-0.5">Lưu ra màn hình chính</div>
+        </button>
+      `;
+    }
+    if (key === 'changepwd') {
+      return `
+        <button type="button" data-act="msheet-changepwd" class="p-3.5 rounded-2xl bg-slate-50 hover:bg-slate-100 border border-slate-200/80 text-left cursor-pointer">
+          <div class="text-sm font-bold text-slate-900">🔑 Đổi mật khẩu</div>
+          <div class="text-xs text-slate-500 mt-0.5">Cập nhật mật khẩu mới</div>
+        </button>
+      `;
+    }
+    if (key === 'quicksearch') {
+      return `
+        <button type="button" data-act="msheet-quicksearch" class="p-3.5 rounded-2xl bg-slate-50 hover:bg-slate-100 border border-slate-200/80 text-left cursor-pointer">
+          <div class="text-sm font-bold text-slate-900">🔍 Tìm nhanh</div>
+          <div class="text-xs text-slate-500 mt-0.5">Tra cứu TV, điểm, mục</div>
+        </button>
+      `;
+    }
+    if (key === 'profile') {
+      const m = MOBILE_NAV_META.profile;
+      return `
+        <button type="button" data-act="msheet-profile" class="p-3.5 rounded-2xl bg-slate-50 hover:bg-slate-100 border border-slate-200/80 text-left cursor-pointer">
+          <div class="text-sm font-bold text-slate-900">${m.sheetTitle}</div>
+          <div class="text-xs text-slate-500 mt-0.5">${m.sheetSub}</div>
+        </button>
+      `;
+    }
+    const meta = MOBILE_NAV_META[key];
+    if (!meta) return '';
+    return `
+      <button type="button" data-act="msheet-tab" data-tab="${escapeAttr(key)}" class="p-3.5 rounded-2xl bg-slate-50 hover:bg-slate-100 border border-slate-200/80 text-left cursor-pointer">
+        <div class="text-sm font-bold text-slate-900">${meta.sheetTitle}</div>
+        <div class="text-xs text-slate-500 mt-0.5">${meta.sheetSub}</div>
+      </button>
+    `;
+  }).join('');
+}
+
 function switchTab(tabId) {
   if (tabId === 'scoring' && !canAccessScoring()) { openLoginModal(); return; }
   if (tabId === 'members' && !hasPerm('manageMembers')) { openLoginModal(); return; }
   if (tabId === 'attendance' && !hasPerm('attendance')) { openLoginModal(); return; }
+  if (tabId === 'fund' && !canViewFund()) { showToast('Tạm thời chỉ Admin và CTV BCN mới được xem quỹ CLB.', 'error'); return; }
   if (tabId === 'settings' && !canAccessSettings()) { openLoginModal(); return; }
 
   appState.activeTab = tabId;
@@ -1802,20 +2113,15 @@ function switchTab(tabId) {
   const activeBtn = document.getElementById(`tab-btn-${tabId}`);
   if (activeBtn) activeBtn.classList.add('sidebar-item-active');
 
-  document.querySelectorAll('.mnav-btn').forEach(btn => btn.classList.remove('bottom-nav-active'));
-  const activeMnav = document.getElementById(`mnav-${tabId}`);
-  if (activeMnav) activeMnav.classList.add('bottom-nav-active');
-  else {
-    const moreBtn = document.getElementById('mnav-more');
-    if (moreBtn) moreBtn.classList.add('bottom-nav-active');
-  }
+  renderMobileBottomNavAndSheet();
 
   if (tabId === 'ranking') renderRanking();
-  if (tabId === 'logs') renderLogs();
+  if (tabId === 'logs') { renderLogs(); switchLogsSubtab(activeLogsSubtab); }
   if (tabId === 'rules') renderRulesTab();
   if (tabId === 'scoring') renderScoringTab();
   if (tabId === 'members') renderMembersTab();
   if (tabId === 'attendance') renderAttendanceTab();
+  if (tabId === 'fund') renderFundTab();
   if (tabId === 'settings') renderSettingsTab();
 
   window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -2241,31 +2547,33 @@ function openMemberDetail(memberId) {
     ` : ''}
 
     <div>
-      <h4 class="text-sm font-bold text-slate-900 mb-3">Lịch sử cộng / trừ điểm (${sortedLogs.length} lượt)</h4>
-      ${sortedLogs.length === 0
-        ? '<p class="text-sm text-slate-400 text-center py-6 bg-slate-50 rounded-2xl">Chưa có lịch sử ghi nhận điểm nào.</p>'
-        : `<div class="space-y-2">
-            ${sortedLogs.map(log => {
-              const meta = getCategoryMeta(log.group, log.code);
-              const isMinus = log.group === 'D';
-              const badgeStyle = log.group === 'P' ? 'bg-emerald-50 text-emerald-700' : log.group === 'R' ? 'bg-sky-50 text-sky-700' : 'bg-rose-50 text-rose-700';
-              return `
-                <div class="p-3 rounded-2xl border border-slate-200/80 flex items-start justify-between gap-3 bg-white">
-                  <div class="min-w-0">
-                    <div class="flex items-center gap-1.5 flex-wrap">
-                      <span class="px-2 py-0.5 rounded-md text-xs font-bold ${badgeStyle}">${log.group === 'P' ? 'Hoạt động (P)' : log.group === 'R' ? 'BCN (R)' : 'Vi phạm (D)'}</span>
-                      <span class="text-xs font-bold text-slate-800">${escapeHtml(meta.label)}</span>
+      <h4 class="text-sm font-bold text-slate-900 mb-3">Lịch sử cộng / trừ điểm (${canViewMemberHistory(m.id) ? sortedLogs.length + ' lượt' : 'Đang ẩn'})</h4>
+      ${!canViewMemberHistory(m.id)
+        ? '<div class="p-5 rounded-2xl bg-slate-50 border border-slate-200 text-center text-xs text-slate-500">🔒 Thành viên này đã tắt quyền cho người khác xem lịch sử cá nhân. (Admin vẫn xem được để đối soát.)</div>'
+        : sortedLogs.length === 0
+          ? '<p class="text-sm text-slate-400 text-center py-6 bg-slate-50 rounded-2xl">Chưa có lịch sử ghi nhận điểm nào.</p>'
+          : `<div class="space-y-2">
+              ${sortedLogs.map(log => {
+                const meta = getCategoryMeta(log.group, log.code);
+                const isMinus = log.group === 'D';
+                const badgeStyle = log.group === 'P' ? 'bg-emerald-50 text-emerald-700' : log.group === 'R' ? 'bg-sky-50 text-sky-700' : 'bg-rose-50 text-rose-700';
+                return `
+                  <div class="p-3 rounded-2xl border border-slate-200/80 flex items-start justify-between gap-3 bg-white">
+                    <div class="min-w-0">
+                      <div class="flex items-center gap-1.5 flex-wrap">
+                        <span class="px-2 py-0.5 rounded-md text-xs font-bold ${badgeStyle}">${log.group === 'P' ? 'Hoạt động (P)' : log.group === 'R' ? 'BCN (R)' : 'Vi phạm (D)'}</span>
+                        <span class="text-xs font-bold text-slate-800">${escapeHtml(meta.label)}</span>
+                      </div>
+                      <p class="text-xs text-slate-600 mt-1">${escapeHtml(log.note)}</p>
+                      <div class="text-xs text-slate-400 mt-1">Ngày ${escapeHtml(formatDateVN(log.date))}${log.month ? ` • Tháng ${escapeHtml(log.month)}` : ''} • ${escapeHtml(log.approver)}</div>
                     </div>
-                    <p class="text-xs text-slate-600 mt-1">${escapeHtml(log.note)}</p>
-                    <div class="text-xs text-slate-400 mt-1">Ngày ${escapeHtml(formatDateVN(log.date))}${log.month ? ` • Tháng ${escapeHtml(log.month)}` : ''} • ${escapeHtml(log.approver)}</div>
+                    <div class="text-sm font-extrabold shrink-0 ${isMinus ? 'text-rose-600' : log.group === 'R' ? 'text-sky-700' : 'text-emerald-600'}">
+                      ${isMinus ? '−' : '+'}${escapeHtml(formatNum(log.points))}đ
+                    </div>
                   </div>
-                  <div class="text-sm font-extrabold shrink-0 ${isMinus ? 'text-rose-600' : log.group === 'R' ? 'text-sky-700' : 'text-emerald-600'}">
-                    ${isMinus ? '−' : '+'}${escapeHtml(formatNum(log.points))}đ
-                  </div>
-                </div>
-              `;
-            }).join('')}
-          </div>`
+                `;
+              }).join('')}
+            </div>`
       }
     </div>
   `;
@@ -2284,8 +2592,149 @@ function closeMemberModal() {
 // =========================================================================
 // 8. TAB 2: NHẬT KÝ (LỌC THÁNG + XÁC NHẬN XÓA + MOBILE TIMELINE)
 // =========================================================================
+let activeLogsSubtab = 'points';
 let logsPageSize = 50;
 let logsCurrentPage = 1;
+let publicFundLogPageSize = 50;
+let publicFundLogCurrentPage = 1;
+
+function switchLogsSubtab(subId) {
+  activeLogsSubtab = subId === 'fund' ? 'fund' : 'points';
+  toggleEl('logs-panel-points', activeLogsSubtab === 'points');
+  toggleEl('logs-panel-fund', activeLogsSubtab === 'fund');
+  document.querySelectorAll('.logs-subtab-btn').forEach(b => b.classList.remove('subtab-active-theme'));
+  const btn = document.getElementById(`logs-subbtn-${activeLogsSubtab}`);
+  if (btn) btn.classList.add('subtab-active-theme');
+  if (activeLogsSubtab === 'fund') renderPublicFundLogs();
+}
+
+function resetPublicFundLogPaginationAndRender() {
+  publicFundLogCurrentPage = 1;
+  renderPublicFundLogs();
+}
+
+function resetPublicFundLogFilters() {
+  const s = document.getElementById('publicFundLogSearch');
+  const t = document.getElementById('publicFundLogType');
+  const m = document.getElementById('publicFundLogMonth');
+  if (s) s.value = '';
+  if (t) t.value = 'ALL';
+  if (m) m.value = '';
+  resetPublicFundLogPaginationAndRender();
+}
+
+function changePublicFundLogPage(delta) {
+  publicFundLogCurrentPage = Math.max(1, publicFundLogCurrentPage + delta);
+  renderPublicFundLogs();
+}
+
+function getPublicFundLogsList() {
+  const raw = (canViewFund() && Array.isArray(appState.fundTransactions) && appState.fundTransactions.length > 0)
+    ? getActiveFundTxs()
+    : (Array.isArray(publicFundLogsState) ? publicFundLogsState : []);
+  return raw.slice().sort((a, b) => {
+    const cmp = String(b.date || '').localeCompare(String(a.date || ''));
+    if (cmp !== 0) return cmp;
+    return (Number(b.createdAt) || 0) - (Number(a.createdAt) || 0);
+  });
+}
+
+function renderPublicFundLogs() {
+  const tbody = document.getElementById('publicFundLogTableBody');
+  const mobileList = document.getElementById('publicFundLogMobileList');
+  const pagerEl = document.getElementById('publicFundLogPaginationBar');
+  const countEl = document.getElementById('publicFundLogCountInfo');
+  if (!tbody || !mobileList) return;
+
+  const q = (document.getElementById('publicFundLogSearch') ? document.getElementById('publicFundLogSearch').value : '').trim().toLowerCase();
+  const fType = document.getElementById('publicFundLogType') ? document.getElementById('publicFundLogType').value : 'ALL';
+  const fMonth = document.getElementById('publicFundLogMonth') ? document.getElementById('publicFundLogMonth').value : '';
+  toggleEl('btnResetPublicFundLog', Boolean(q || fType !== 'ALL' || fMonth));
+
+  const filtered = getPublicFundLogsList().filter(t => {
+    if (fType !== 'ALL' && t.type !== fType) return false;
+    if (fMonth) {
+      const mk = t.month || String(t.date || '').slice(0, 7);
+      if (mk !== fMonth) return false;
+    }
+    if (q) {
+      const hay = `${t.note || ''} ${t.category || ''} ${t.month || ''}`.toLowerCase();
+      if (!hay.includes(q)) return false;
+    }
+    return true;
+  });
+
+  if (filtered.length === 0) {
+    if (countEl) countEl.textContent = '0 khoản';
+    tbody.innerHTML = '<tr><td colspan="4" class="py-12 text-center text-slate-400">Chưa có khoản thu/chi nào phù hợp.</td></tr>';
+    mobileList.innerHTML = '<div class="py-10 text-center text-sm text-slate-400">Chưa có khoản thu/chi nào phù hợp.</div>';
+    if (pagerEl) pagerEl.classList.add('hidden');
+    return;
+  }
+
+  const totalPages = Math.max(1, Math.ceil(filtered.length / publicFundLogPageSize));
+  if (publicFundLogCurrentPage > totalPages) publicFundLogCurrentPage = totalPages;
+  const startIdx = (publicFundLogCurrentPage - 1) * publicFundLogPageSize;
+  const pageItems = filtered.slice(startIdx, startIdx + publicFundLogPageSize);
+  if (countEl) countEl.textContent = `${filtered.length} khoản • Trang ${publicFundLogCurrentPage}/${totalPages}`;
+
+  tbody.innerHTML = pageItems.map(t => {
+    const isIn = t.type === 'in';
+    const badge = isIn
+      ? '<span class="px-2 py-0.5 rounded-md text-xs font-bold bg-emerald-50 text-emerald-700">Thu</span>'
+      : '<span class="px-2 py-0.5 rounded-md text-xs font-bold bg-rose-50 text-rose-700">Chi</span>';
+    return `
+      <tr class="hover:bg-slate-50/70 transition-colors">
+        <td class="py-3 px-4 whitespace-nowrap text-xs font-medium text-slate-600">
+          <div>${escapeHtml(formatDateVN(t.date))}</div>
+          ${t.month ? `<div class="text-slate-400">Quỹ T${escapeHtml(formatMonthVN(t.month))}</div>` : ''}
+        </td>
+        <td class="py-3 px-4">
+          <div class="flex items-center gap-1.5 flex-wrap mb-1">${badge}</div>
+          <div class="text-xs font-semibold text-slate-700">${escapeHtml(t.category)}</div>
+        </td>
+        <td class="py-3 px-4 text-xs text-slate-700 max-w-xs">${escapeHtml(t.note)}</td>
+        <td class="py-3 px-4 text-right whitespace-nowrap font-extrabold ${isIn ? 'text-emerald-600' : 'text-rose-600'}">${isIn ? '+' : '−'}${formatVND(t.amount)}</td>
+      </tr>
+    `;
+  }).join('');
+
+  mobileList.innerHTML = pageItems.map(t => {
+    const isIn = t.type === 'in';
+    return `
+      <div class="p-3.5 space-y-1.5">
+        <div class="flex items-start justify-between gap-2">
+          <div class="min-w-0">
+            <div class="flex items-center gap-1.5 flex-wrap">
+              <span class="px-1.5 py-0.5 rounded text-xs font-bold ${isIn ? 'bg-emerald-50 text-emerald-700' : 'bg-rose-50 text-rose-700'}">${isIn ? 'Thu' : 'Chi'}</span>
+              <span class="text-xs font-bold text-slate-800">${escapeHtml(t.category)}</span>
+            </div>
+            <div class="text-xs text-slate-400 mt-0.5">${escapeHtml(formatDateVN(t.date))}${t.month ? ` • T${escapeHtml(formatMonthVN(t.month))}` : ''}</div>
+          </div>
+          <div class="text-base font-extrabold shrink-0 ${isIn ? 'text-emerald-600' : 'text-rose-600'}">${isIn ? '+' : '−'}${formatVND(t.amount)}</div>
+        </div>
+        <p class="text-xs text-slate-600">${escapeHtml(t.note)}</p>
+      </div>
+    `;
+  }).join('');
+
+  if (pagerEl) {
+    if (filtered.length <= publicFundLogPageSize) {
+      pagerEl.classList.add('hidden');
+      pagerEl.innerHTML = '';
+    } else {
+      pagerEl.classList.remove('hidden');
+      pagerEl.innerHTML = `
+        <span><strong>${startIdx + 1}–${Math.min(filtered.length, startIdx + publicFundLogPageSize)}</strong> / <strong>${filtered.length}</strong></span>
+        <div class="flex items-center gap-1.5">
+          <button type="button" data-act="public-fund-log-page" data-arg="-1" ${publicFundLogCurrentPage <= 1 ? 'disabled' : ''} class="px-3 py-1.5 rounded-lg border border-slate-200 bg-white font-bold disabled:opacity-40 cursor-pointer">← Trước</button>
+          <span class="px-2 font-bold text-slate-800">${publicFundLogCurrentPage}/${totalPages}</span>
+          <button type="button" data-act="public-fund-log-page" data-arg="1" ${publicFundLogCurrentPage >= totalPages ? 'disabled' : ''} class="px-3 py-1.5 rounded-lg border border-slate-200 bg-white font-bold disabled:opacity-40 cursor-pointer">Sau →</button>
+        </div>
+      `;
+    }
+  }
+}
 
 function resetLogsPaginationAndRender() {
   logsCurrentPage = 1;
@@ -2395,7 +2844,7 @@ function renderLogs() {
           </div>
           <div class="text-xs font-semibold text-slate-700">${escapeHtml(meta.label)}</div>
         </td>
-        <td class="py-3 px-4 text-xs text-slate-600 max-w-xs">${escapeHtml(log.note)}</td>
+        <td class="py-3 px-4 text-xs text-slate-600 max-w-xs">${canViewMemberHistory(log.memberId) ? escapeHtml(log.note) : '<span class="italic text-slate-400">🔒 Đã ẩn theo cài đặt riêng tư</span>'}</td>
         <td class="py-3 px-3 text-right whitespace-nowrap font-extrabold ${isMinus ? 'text-rose-600' : log.group === 'R' ? 'text-sky-700' : 'text-emerald-600'}">
           ${isMinus ? '−' : '+'}${escapeHtml(formatNum(log.points))}đ
         </td>
@@ -2439,7 +2888,7 @@ function renderLogs() {
           ${log.fromAttendance ? '<span class="px-1.5 py-0.5 rounded text-xs font-bold bg-indigo-50 text-indigo-700">Điểm danh</span>' : ''}
           <span class="text-xs font-semibold text-slate-700">${escapeHtml(meta.label)}</span>
         </div>
-        <p class="text-xs text-slate-600">${escapeHtml(log.note)}</p>
+        <p class="text-xs text-slate-600">${canViewMemberHistory(log.memberId) ? escapeHtml(log.note) : '<span class="italic text-slate-400">🔒 Đã ẩn theo cài đặt riêng tư</span>'}</p>
       </div>
     `;
   }).join('');
@@ -3923,12 +4372,18 @@ function persistSettingsToServer() {
   return applyServerOperation('UPDATE_SETTINGS', { settings: appState.settings });
 }
 
-function applyCustomPrimaryColor(hex) {
+async function applyCustomPrimaryColor(hex) {
   if (!hasPerm('manageSettings')) { showToast('Bạn không có quyền thay đổi cài đặt.', 'error'); return; }
+  const prevColor = appState.settings.primaryColor;
   appState.settings.primaryColor = hex;
-  persistSettingsToServer();
   applyThemeAndBranding();
   renderSettingsBranding();
+  const res = await persistSettingsToServer();
+  if (!res || !res.ok) {
+    appState.settings.primaryColor = prevColor;
+    applyThemeAndBranding();
+    renderSettingsBranding();
+  }
 }
 
 function handleLogoFileUpload(e) {
@@ -3945,48 +4400,80 @@ function handleLogoFileUpload(e) {
     const rawDataUrl = ev.target.result;
     renderPngIconFromSource(rawDataUrl, 256, (optUrl) => {
       const finalUrl = (optUrl && optUrl.length < String(rawDataUrl).length) ? optUrl : rawDataUrl;
+      const prevLogo = appState.settings.logoUrl;
+      const prevLabel = appState.settings.logoSourceLabel;
       appState.settings.logoUrl = finalUrl;
       appState.settings.logoSourceLabel = `Ảnh tối ưu: ${file.name}`;
-      persistSettingsToServer();
       applyThemeAndBranding();
-      showToast('Đã tối ưu & cập nhật Logo CLB mới!', 'success');
+      persistSettingsToServer().then(res => {
+        if (res && res.ok) {
+          showToast('Đã tối ưu & cập nhật Logo CLB mới!', 'success');
+        } else {
+          appState.settings.logoUrl = prevLogo;
+          appState.settings.logoSourceLabel = prevLabel;
+          applyThemeAndBranding();
+        }
+      });
     }, true);
   };
   reader.readAsDataURL(file);
 }
 
-function applyLogoFromUrl() {
+async function applyLogoFromUrl() {
   if (!hasPerm('manageSettings')) { showToast('Bạn không có quyền thay đổi cài đặt.', 'error'); return; }
   const url = document.getElementById('logoUrlInput').value.trim();
   if (!url) { showToast('Vui lòng dán đường link ảnh hợp lệ.', 'error'); return; }
+  const prevLogo = appState.settings.logoUrl;
+  const prevLabel = appState.settings.logoSourceLabel;
   appState.settings.logoUrl = url;
   appState.settings.logoSourceLabel = `URL: ${url}`;
-  persistSettingsToServer();
   applyThemeAndBranding();
-  showToast('Đã áp dụng Logo từ URL!', 'success');
+  const res = await persistSettingsToServer();
+  if (res && res.ok) {
+    showToast('Đã áp dụng Logo từ URL!', 'success');
+  } else {
+    appState.settings.logoUrl = prevLogo;
+    appState.settings.logoSourceLabel = prevLabel;
+    applyThemeAndBranding();
+  }
 }
 
-function resetDefaultLogo() {
+async function resetDefaultLogo() {
   if (!hasPerm('manageSettings')) { showToast('Bạn không có quyền thay đổi cài đặt.', 'error'); return; }
+  const prevLogo = appState.settings.logoUrl;
+  const prevLabel = appState.settings.logoSourceLabel;
   appState.settings.logoUrl = '';
   appState.settings.logoSourceLabel = 'Đang dùng logo mặc định (SVG)';
   document.getElementById('logoFileInput').value = '';
   document.getElementById('logoUrlInput').value = '';
-  persistSettingsToServer();
   applyThemeAndBranding();
-  showToast('Đã khôi phục Logo mặc định.', 'info');
+  const res = await persistSettingsToServer();
+  if (res && res.ok) {
+    showToast('Đã khôi phục Logo mặc định.', 'info');
+  } else {
+    appState.settings.logoUrl = prevLogo;
+    appState.settings.logoSourceLabel = prevLabel;
+    applyThemeAndBranding();
+  }
 }
 
-function saveBrandingText(e) {
+async function saveBrandingText(e) {
   e.preventDefault();
   if (!hasPerm('manageSettings')) { showToast('Bạn không có quyền thay đổi cài đặt.', 'error'); return; }
+  const prev = JSON.parse(JSON.stringify(appState.settings));
   appState.settings.clubName = document.getElementById('settingClubName').value.trim() || 'CLB CYD Media';
   appState.settings.subtitle = document.getElementById('settingSubtitle').value.trim();
   appState.settings.monthsPerYear = Math.max(1, Math.min(12, Number(document.getElementById('settingMonthsPerYear').value) || 10));
-  persistSettingsToServer();
   applyThemeAndBranding();
   renderRanking();
-  showToast('Đã lưu thông tin hệ thống!', 'success');
+  const res = await persistSettingsToServer();
+  if (res && res.ok) {
+    showToast('Đã lưu thông tin hệ thống!', 'success');
+  } else {
+    appState.settings = prev;
+    applyThemeAndBranding();
+    renderRanking();
+  }
 }
 
 // --- 7.3 Danh mục soạn sẵn ---
@@ -4256,7 +4743,8 @@ function exportFullBackupJSON() {
     app: 'CLB_CYD_Media_Points_System', version: '3.0', exportedAt: new Date().toISOString(),
     data: {
       members: appState.members, logs: appState.logs,
-      attendanceSessions: appState.attendanceSessions, accounts: appState.accounts, settings: appState.settings
+      attendanceSessions: appState.attendanceSessions, accounts: appState.accounts, settings: appState.settings,
+      fundTransactions: appState.fundTransactions, fundConfig: appState.fundConfig
     }
   };
   const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json;charset=utf-8' });
@@ -4289,6 +4777,8 @@ function handleImportBackupJSON(e) {
         appState.members = data.members;
         appState.logs = data.logs;
         appState.attendanceSessions = Array.isArray(data.attendanceSessions) ? data.attendanceSessions : [];
+        if (Array.isArray(data.fundTransactions)) appState.fundTransactions = data.fundTransactions;
+        if (data.fundConfig && typeof data.fundConfig === 'object') appState.fundConfig = { ...getDefaultFundConfig(), ...data.fundConfig };
         appState.accounts = (Array.isArray(data.accounts) && data.accounts.length > 0) ? data.accounts : getDefaultAccounts();
         appState.settings = {
           ...defSet, ...(data.settings || {}),
@@ -4314,7 +4804,9 @@ function handleImportBackupJSON(e) {
                 logs: appState.logs,
                 attendanceSessions: appState.attendanceSessions,
                 accounts: appState.accounts,
-                settings: appState.settings
+                settings: appState.settings,
+                fundTransactions: appState.fundTransactions,
+                fundConfig: appState.fundConfig
               }
             })
           }).then(r => r.json()).then(j => {
@@ -4418,7 +4910,7 @@ function computePartHash(partName) {
 }
 
 function refreshBaselinePartHashes() {
-  ['members', 'logs', 'attendanceSessions', 'accounts', 'settings'].forEach(p => {
+  ['members', 'logs', 'attendanceSessions', 'accounts', 'settings', 'fundTransactions', 'fundConfig'].forEach(p => {
     baselinePartHashes[p] = computePartHash(p);
   });
 }
@@ -4571,6 +5063,10 @@ async function applyServerOperation(opType, opPayload, allowDuplicate = false) {
     if (Array.isArray(json.logs)) appState.logs = json.logs;
     if (Array.isArray(json.members)) appState.members = json.members;
     if (Array.isArray(json.attendanceSessions)) appState.attendanceSessions = json.attendanceSessions;
+    if (Array.isArray(json.fundTransactions)) appState.fundTransactions = json.fundTransactions;
+    if (json.fundConfig && typeof json.fundConfig === 'object') {
+      appState.fundConfig = { ...getDefaultFundConfig(), ...json.fundConfig };
+    }
     if (json.settings && typeof json.settings === 'object') {
       appState.settings = { ...appState.settings, ...json.settings };
     }
@@ -4579,15 +5075,19 @@ async function applyServerOperation(opType, opPayload, allowDuplicate = false) {
     }
     if (json.sessionToken) {
       const prevTok = getSessionTokenData();
+      const nextMustChange = Boolean(json.mustChangePassword);
       saveSessionToken({
         token: json.sessionToken,
         expiresAt: json.expiresAt,
         username: (json.user && json.user.username) || (appState.currentUser && appState.currentUser.username) || tok.username,
-        mustChangePassword: Boolean(json.mustChangePassword),
+        mustChangePassword: nextMustChange,
         trustOfficeDevice: Boolean(prevTok && prevTok.trustOfficeDevice)
       });
-      if (json.mustChangePassword) {
+      if (nextMustChange) {
         openChangePasswordModal(true);
+      } else if (forcedPasswordChangeActive) {
+        forcedPasswordChangeActive = false;
+        closeChangePasswordModal(true);
       }
     }
     if (json.user && appState.currentUser && json.user.id === appState.currentUser.id) {
@@ -4795,6 +5295,10 @@ async function syncFromCloud(manualNotify = false) {
       if (Array.isArray(json.data.members)) appState.members = json.data.members;
       if (Array.isArray(json.data.logs)) appState.logs = json.data.logs;
       if (Array.isArray(json.data.attendanceSessions)) appState.attendanceSessions = json.data.attendanceSessions;
+      if (Array.isArray(json.data.fundTransactions)) appState.fundTransactions = json.data.fundTransactions;
+      if (json.data.fundConfig && typeof json.data.fundConfig === 'object') {
+        appState.fundConfig = { ...getDefaultFundConfig(), ...json.data.fundConfig };
+      }
       if (Array.isArray(json.data.accounts) && json.data.accounts.length > 0) {
         appState.accounts = syncMemberAccounts(appState.members, json.data.accounts);
       }
@@ -4812,8 +5316,16 @@ async function syncFromCloud(manualNotify = false) {
           driveFolderUrl: resolvedDriveUrl
         };
       }
+      if (json.memberPrivacy && typeof json.memberPrivacy === 'object') memberPrivacyMap = json.memberPrivacy;
+      if (json.personalFundSummary !== undefined) personalFundSummaryState = json.personalFundSummary;
+      if (Array.isArray(json.publicFundLogs)) publicFundLogsState = json.publicFundLogs;
       if (json.user) {
-        appState.currentUser = json.user;
+        appState.currentUser = {
+          ...json.user,
+          mustChangePassword: Boolean(json.mustChangePassword)
+        };
+        const idx = appState.accounts.findIndex(a => a.id === json.user.id);
+        if (idx >= 0) appState.accounts[idx] = { ...appState.accounts[idx], ...json.user };
       }
       refreshBaselinePartHashes();
       saveState(true, false);
@@ -4822,7 +5334,7 @@ async function syncFromCloud(manualNotify = false) {
         !manualNotify &&
         activeEl &&
         ['INPUT', 'TEXTAREA', 'SELECT'].includes(activeEl.tagName) &&
-        (activeEl.closest('#tab-members') || activeEl.closest('#tab-settings') || activeEl.closest('#tab-scoring'))
+        (activeEl.closest('#tab-members') || activeEl.closest('#tab-settings') || activeEl.closest('#tab-scoring') || activeEl.closest('#tab-fund'))
       );
       if (!isTypingInForm) {
         applyThemeAndBranding();
@@ -5325,6 +5837,7 @@ function renderQuickSearchResults() {
     { label: 'Nhập điểm mới', sub: 'Ghi nhận điểm lẻ hoặc hàng loạt', icon: '✏️', navKey: 'tab:scoring', show: canAccessScoring() },
     { label: 'Điểm danh sinh hoạt', sub: 'Điểm danh buổi họp & xem lịch sử', icon: '✅', navKey: 'tab:attendance', show: hasPerm('attendance') },
     { label: 'Quản lý thành viên', sub: 'Thêm, sửa hồ sơ & trạng thái TV', icon: '👥', navKey: 'tab:members', show: hasPerm('manageMembers') },
+    { label: 'Quỹ CLB', sub: 'Thu quỹ 20k/tháng ngày 10, sổ Thu–Chi & hóa đơn', icon: '💰', navKey: 'tab:fund', show: canViewFund() },
     { label: 'Cài đặt hệ thống', sub: 'Tài khoản, giao diện, Cloud, năm học', icon: '⚙️', navKey: 'tab:settings', show: canAccessSettings() },
     { label: 'Thông tin tài khoản', sub: 'Đổi ảnh đại diện & xem hồ sơ cá nhân', icon: '👤', navKey: 'profile', show: true },
     { label: 'Bật / tắt Dark Mode', sub: 'Chuyển đổi giao diện sáng / tối', icon: '🌓', navKey: 'darkmode', show: true }
@@ -5547,6 +6060,1168 @@ async function handleNewYearSubmit(e) {
 }
 
 
+
+// =========================================================================
+// TAB 8: QUỸ CLB (THỦ QUỸ / ADMIN / CTV BCN)
+// Thu cố định 20k/tháng ngày 10, STK cố định, Sổ Thu–Chi & Hóa đơn Drive
+// =========================================================================
+let activeFundSubtab = 'dues';
+let activeFundDuesFilter = 'ALL';
+let selectedFundBatchMemberIds = new Set();
+let fundLedgerPageSize = 50;
+let fundLedgerCurrentPage = 1;
+let fundReceiptDraft = null; // { name, mimeType, base64, previewUrl }
+let fundReceiptRemoveFlag = false;
+
+function formatVND(amount) {
+  const n = Math.round(Number(amount) || 0);
+  const absStr = Math.abs(n).toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+  return (n < 0 ? '−' : '') + absStr + 'đ';
+}
+
+function formatMonthVN(ym) {
+  if (!ym || !/^\d{4}-\d{2}$/.test(ym)) return ym || '—';
+  const [y, m] = ym.split('-');
+  return `${m}/${y}`;
+}
+
+function enumerateMonths(startYm, endYm) {
+  if (!/^\d{4}-\d{2}$/.test(startYm) || !/^\d{4}-\d{2}$/.test(endYm)) return endYm ? [endYm] : [];
+  if (startYm > endYm) return [endYm];
+  const out = [];
+  let [y, m] = startYm.split('-').map(Number);
+  const [ey, em] = endYm.split('-').map(Number);
+  let guard = 0;
+  while ((y < ey || (y === ey && m <= em)) && guard < 36) {
+    out.push(`${y}-${String(m).padStart(2, '0')}`);
+    m += 1;
+    if (m > 12) { m = 1; y += 1; }
+    guard += 1;
+  }
+  return out;
+}
+
+function copyTextToClipboard(text, successMsg) {
+  if (!text) return;
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(text)
+      .then(() => showToast(successMsg || 'Đã sao chép!', 'success'))
+      .catch(() => {
+        fallbackCopyText(text);
+        showToast(successMsg || 'Đã sao chép!', 'success');
+      });
+  } else {
+    fallbackCopyText(text);
+    showToast(successMsg || 'Đã sao chép!', 'success');
+  }
+}
+
+function getFundConfigSafe() {
+  return { ...getDefaultFundConfig(), ...(appState.fundConfig || {}) };
+}
+
+function getActiveFundTxs() {
+  return (appState.fundTransactions || []).filter(t => t && !t.deletedAt);
+}
+
+function getFundStats() {
+  const active = getActiveFundTxs();
+  let totalIn = 0, totalOut = 0, inCount = 0, outCount = 0;
+  active.forEach(t => {
+    const amt = Math.round(Number(t.amount) || 0);
+    if (t.type === 'in') { totalIn += amt; inCount += 1; }
+    else if (t.type === 'out') { totalOut += amt; outCount += 1; }
+  });
+  return { totalIn, totalOut, balance: totalIn - totalOut, inCount, outCount, totalCount: active.length };
+}
+
+function getDueMembersForFund() {
+  return (appState.members || []).filter(m => !isMemberLockedStatus(m.memberType));
+}
+
+function isMemberExemptForMonth(member, monthStr, cfg) {
+  const exMap = (cfg && cfg.exemptByMonth) || {};
+  const list = Array.isArray(exMap[monthStr]) ? exMap[monthStr] : [];
+  if (list.includes(member.id)) return true;
+  return false;
+}
+
+function getMemberPaidTxForMonth(memberId, monthStr) {
+  return getActiveFundTxs().find(t =>
+    t.type === 'in' && t.category === 'Quỹ tháng' && t.memberId === memberId && t.month === monthStr
+  ) || null;
+}
+
+function renderFundTab() {
+  if (!canViewFund()) return;
+  const canManage = canManageFund();
+  toggleEl('fundQuickActions', canManage);
+  toggleEl('fundReadonlyNotice', !canManage);
+  toggleEl('fundActionColHeader', canManage);
+
+  const monthInp = document.getElementById('fundDuesMonth');
+  if (monthInp && !monthInp.value) monthInp.value = getLocalMonthString();
+
+  populateFundLedgerCategoryFilter();
+  renderFundKpis();
+  switchFundSubtab(activeFundSubtab);
+}
+
+function renderFundKpis() {
+  const stats = getFundStats();
+  const cfg = getFundConfigSafe();
+  const monthStr = (document.getElementById('fundDuesMonth') && document.getElementById('fundDuesMonth').value) || getLocalMonthString();
+  const members = getDueMembersForFund();
+
+  let paidCount = 0;
+  let dueCount = 0;
+  members.forEach(m => {
+    const paidTx = getMemberPaidTxForMonth(m.id, monthStr);
+    const exempt = isMemberExemptForMonth(m, monthStr, cfg);
+    if (paidTx) { paidCount += 1; dueCount += 1; }
+    else if (!exempt && m.memberType !== 'Tạm dừng') { dueCount += 1; }
+  });
+  const remainCount = Math.max(0, dueCount - paidCount);
+  const remainAmt = remainCount * (Number(cfg.monthlyAmount) || 20000);
+
+  const balEl = document.getElementById('fundKpiBalance');
+  if (balEl) {
+    balEl.textContent = formatVND(stats.balance);
+    balEl.className = `mt-2 text-xl sm:text-2xl font-extrabold leading-tight ${stats.balance < 0 ? 'text-rose-600' : 'text-theme'}`;
+  }
+  const setTxt = (id, v) => { const e = document.getElementById(id); if (e) e.textContent = v; };
+  setTxt('fundKpiTxCount', `${stats.totalCount} giao dịch`);
+  setTxt('fundKpiTotalIn', `+${formatVND(stats.totalIn)}`);
+  setTxt('fundKpiInCount', `${stats.inCount} khoản thu`);
+  setTxt('fundKpiTotalOut', `−${formatVND(stats.totalOut)}`);
+  setTxt('fundKpiOutCount', `${stats.outCount} khoản chi`);
+  setTxt('fundKpiDuesLabel', `Quỹ T${formatMonthVN(monthStr)}`);
+  setTxt('fundKpiDuesRatio', `${paidCount} / ${dueCount} TV`);
+  setTxt('fundKpiDuesRemain', remainCount === 0 && dueCount > 0 ? 'Đã thu đủ ✓' : `Còn thiếu ${formatVND(remainAmt)}`);
+}
+
+function switchFundSubtab(subId) {
+  activeFundSubtab = subId;
+  toggleEl('fund-panel-dues', subId === 'dues');
+  toggleEl('fund-panel-ledger', subId === 'ledger');
+  toggleEl('fund-panel-config', subId === 'config');
+  document.querySelectorAll('.fund-subtab-btn').forEach(b => b.classList.remove('subtab-active-theme'));
+  const btn = document.getElementById(`fund-subbtn-${subId}`);
+  if (btn) btn.classList.add('subtab-active-theme');
+
+  if (subId === 'dues') renderFundDues();
+  if (subId === 'ledger') renderFundLedger();
+  if (subId === 'config') renderFundConfigForm();
+}
+
+function setFundDuesFilter(f) {
+  activeFundDuesFilter = f;
+  document.querySelectorAll('.fund-dues-pill').forEach(b => b.classList.remove('pill-active-theme'));
+  const p = document.getElementById(`fund-dfill-${f}`);
+  if (p) p.classList.add('pill-active-theme');
+  renderFundDues();
+}
+
+function buildDueStatusBadge(monthStr, dueDay, unpaidCount) {
+  const [y, m] = monthStr.split('-').map(Number);
+  const dueDate = new Date(y, m - 1, Math.min(28, Math.max(1, Number(dueDay) || 10)));
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  const diffDays = Math.round((dueDate - today) / 86400000);
+  const dateLabel = `${String(dueDate.getDate()).padStart(2, '0')}/${String(m).padStart(2, '0')}/${y}`;
+  if (unpaidCount === 0) {
+    return `<span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">✓ Đã thu đủ (hạn ${escapeHtml(dateLabel)})</span>`;
+  }
+  if (diffDays > 0) {
+    return `<span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-sky-50 text-sky-700 border border-sky-200">Còn ${diffDays} ngày đến hạn ${escapeHtml(dateLabel)}</span>`;
+  }
+  if (diffDays === 0) {
+    return `<span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-50 text-amber-800 border border-amber-200">Hôm nay là hạn đóng (${escapeHtml(dateLabel)})</span>`;
+  }
+  return `<span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-rose-50 text-rose-700 border border-rose-200">Quá hạn ${Math.abs(diffDays)} ngày (hạn ${escapeHtml(dateLabel)})</span>`;
+}
+
+function renderFundBankCard(monthStr, unpaidCount) {
+  const card = document.getElementById('fundBankInfoCard');
+  if (!card) return;
+  const cfg = getFundConfigSafe();
+  const canManage = canManageFund();
+  const linked = findLinkedMemberForUser(appState.currentUser);
+  const sampleMssv = linked ? linked.mssv : 'MSSV';
+  const transferNote = String(cfg.transferTemplate || 'CYD QUY T{THANG} {MSSV}')
+    .replace(/\{THANG\}/gi, formatMonthVN(monthStr))
+    .replace(/\{MSSV\}/gi, sampleMssv);
+  const statusBadge = buildDueStatusBadge(monthStr, cfg.dueDay, unpaidCount);
+
+  if (!cfg.accountNumber) {
+    card.innerHTML = `
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div>
+          <div class="flex items-center gap-2 flex-wrap">
+            <span class="text-xs font-extrabold uppercase tracking-wider text-theme">Quỹ chung CLB</span>
+            ${statusBadge}
+          </div>
+          <div class="text-sm sm:text-base font-extrabold text-slate-900 mt-1">Thu cố định ${formatVND(cfg.monthlyAmount)} / tháng • Ngày ${escapeHtml(cfg.dueDay)} hàng tháng</div>
+          <p class="text-xs text-slate-500 mt-0.5">Chưa cài đặt số tài khoản nhận quỹ cố định.</p>
+        </div>
+        ${canManage ? `<button type="button" data-act="fund-goto-config" class="px-4 py-2 rounded-xl btn-theme text-xs font-bold cursor-pointer shrink-0">Cài đặt STK →</button>` : ''}
+      </div>
+    `;
+    return;
+  }
+
+  card.innerHTML = `
+    <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+      <div class="space-y-1 min-w-0">
+        <div class="flex items-center gap-2 flex-wrap">
+          <span class="text-xs font-extrabold uppercase tracking-wider text-theme">Thông tin đóng quỹ cố định</span>
+          ${statusBadge}
+        </div>
+        <div class="text-sm sm:text-base font-extrabold text-slate-900">
+          ${formatVND(cfg.monthlyAmount)} / tháng <span class="text-xs font-semibold text-slate-500">• Ngày ${escapeHtml(cfg.dueDay)} hàng tháng</span>
+        </div>
+        <div class="text-xs text-slate-700 flex items-center gap-2 flex-wrap">
+          <span class="font-bold">${escapeHtml(cfg.bankName || 'Ngân hàng')}</span>
+          <span>•</span>
+          <span class="font-mono font-extrabold text-slate-900 bg-white px-2 py-0.5 rounded-lg border border-slate-200">${escapeHtml(cfg.accountNumber)}</span>
+          ${cfg.accountHolder ? `<span>• <strong>${escapeHtml(cfg.accountHolder)}</strong></span>` : ''}
+        </div>
+        <div class="text-xs text-slate-500">Nội dung CK gợi ý: <span class="font-mono font-semibold text-slate-700">${escapeHtml(transferNote)}</span></div>
+      </div>
+      <div class="flex items-center gap-2 flex-wrap shrink-0">
+        <button type="button" data-act="fund-copy-stk" data-val="${escapeAttr(cfg.accountNumber)}" class="px-3.5 py-2 rounded-xl btn-theme text-xs font-bold cursor-pointer whitespace-nowrap">📋 Copy STK</button>
+        <button type="button" data-act="fund-copy-note" data-val="${escapeAttr(transferNote)}" class="px-3.5 py-2 rounded-xl bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 text-xs font-bold cursor-pointer whitespace-nowrap">Copy nội dung</button>
+        ${canManage ? `<button type="button" data-act="fund-goto-config" class="px-3 py-2 rounded-xl bg-white hover:bg-slate-100 text-slate-600 border border-slate-200 text-xs font-bold cursor-pointer">Sửa</button>` : ''}
+      </div>
+    </div>
+  `;
+}
+
+function renderFundDues() {
+  const monthInp = document.getElementById('fundDuesMonth');
+  const monthStr = (monthInp && monthInp.value) ? monthInp.value : getLocalMonthString();
+  const q = (document.getElementById('fundDuesSearch') ? document.getElementById('fundDuesSearch').value : '').trim().toLowerCase();
+  const cfg = getFundConfigSafe();
+  const canManage = canManageFund();
+
+  document.querySelectorAll('.fund-dues-pill').forEach(b => b.classList.remove('pill-active-theme'));
+  const activeP = document.getElementById(`fund-dfill-${activeFundDuesFilter}`);
+  if (activeP) activeP.classList.add('pill-active-theme');
+
+  const members = getDueMembersForFund();
+  const rowsData = members.map(m => {
+    const paidTx = getMemberPaidTxForMonth(m.id, monthStr);
+    const exempt = !paidTx && (isMemberExemptForMonth(m, monthStr, cfg) || m.memberType === 'Tạm dừng');
+    const status = paidTx ? 'PAID' : (exempt ? 'EXEMPT' : 'UNPAID');
+    return { member: m, paidTx, exempt, status };
+  });
+
+  selectedFundBatchMemberIds.forEach(id => {
+    const row = rowsData.find(r => r.member.id === id);
+    if (!row || row.status !== 'UNPAID') selectedFundBatchMemberIds.delete(id);
+  });
+
+  const unpaidTotal = rowsData.filter(r => r.status === 'UNPAID').length;
+  renderFundKpis();
+  renderFundBankCard(monthStr, unpaidTotal);
+
+  const titleEl = document.getElementById('fundDuesTitle');
+  const subEl = document.getElementById('fundDuesSubtitle');
+  if (titleEl) titleEl.textContent = `Danh sách đóng quỹ tháng ${formatMonthVN(monthStr)}`;
+  if (subEl) subEl.textContent = `Mức đóng cố định ${formatVND(cfg.monthlyAmount)}/tháng • Hạn đóng ngày ${cfg.dueDay} hàng tháng.`;
+
+  toggleEl('fundDuesBatchBar', canManage);
+  updateFundBatchUI();
+
+  const filtered = rowsData.filter(r => {
+    if (activeFundDuesFilter !== 'ALL' && r.status !== activeFundDuesFilter) return false;
+    if (q && !`${r.member.name} ${r.member.mssv} ${r.member.role} ${getMemberClassLabel(r.member)}`.toLowerCase().includes(q)) return false;
+    return true;
+  });
+
+  const countEl = document.getElementById('fundDuesCountInfo');
+  if (countEl) countEl.textContent = `${filtered.length} / ${rowsData.length} TV`;
+
+  const listEl = document.getElementById('fundDuesList');
+  if (listEl) {
+    if (filtered.length === 0) {
+      listEl.innerHTML = '<div class="py-10 text-center text-sm text-slate-400">Không có thành viên nào phù hợp bộ lọc.</div>';
+    } else {
+      listEl.innerHTML = filtered.map(r => {
+        const m = r.member;
+        const checked = selectedFundBatchMemberIds.has(m.id);
+        let stBadge = '';
+        if (r.status === 'PAID') {
+          stBadge = `<span class="px-2 py-0.5 rounded-full text-xs font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">✓ Đã đóng (${escapeHtml(formatDateVN(r.paidTx.date))})</span>`;
+        } else if (r.status === 'EXEMPT') {
+          stBadge = `<span class="px-2 py-0.5 rounded-full text-xs font-bold bg-slate-100 text-slate-600 border border-slate-300">Miễn đóng${m.memberType === 'Tạm dừng' ? ' (Tạm dừng)' : ''}</span>`;
+        } else {
+          stBadge = `<span class="px-2 py-0.5 rounded-full text-xs font-bold bg-rose-50 text-rose-700 border border-rose-200">Chưa đóng</span>`;
+        }
+        const hasReceipt = r.paidTx && (r.paidTx.receiptFileId || r.paidTx.receiptUrl);
+        return `
+          <div class="p-3.5 sm:px-5 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 hover:bg-slate-50/70 transition ${checked ? 'bg-theme-soft' : ''}">
+            <div class="flex items-start sm:items-center gap-2.5 min-w-0">
+              ${canManage && r.status === 'UNPAID' ? `<input type="checkbox" ${checked ? 'checked' : ''} data-change-act="toggle-fund-batch-member" data-id="${escapeAttr(m.id)}" aria-label="Chọn ${escapeAttr(m.name)}" class="mt-0.5 sm:mt-0 w-4 h-4 rounded border-slate-300 shrink-0" />` : ''}
+              <div class="min-w-0">
+                <div class="flex items-center gap-2 flex-wrap">
+                  <span class="font-bold text-sm text-slate-900 truncate">${escapeHtml(m.name)}</span>
+                  <span class="font-mono text-xs bg-slate-100 px-1.5 py-0.5 rounded text-slate-600">${escapeHtml(m.mssv)}</span>
+                  ${stBadge}
+                </div>
+                <div class="text-xs text-slate-500 mt-0.5 truncate">${escapeHtml(m.major)} N${escapeHtml(m.year)} • ${escapeHtml(m.role)}${r.paidTx ? ` • <strong class="text-emerald-700">+${formatVND(r.paidTx.amount)}</strong>` : ''}</div>
+              </div>
+            </div>
+            <div class="fund-dues-row-actions flex items-center gap-1.5 flex-wrap shrink-0">
+              ${hasReceipt ? `<button type="button" data-act="fund-view-receipt" data-id="${escapeAttr(r.paidTx.id)}" class="px-2.5 py-1.5 rounded-xl bg-sky-50 hover:bg-sky-100 text-sky-700 border border-sky-200 text-xs font-bold cursor-pointer">🧾 Bill</button>` : ''}
+              ${canManage ? (
+                r.status === 'PAID'
+                  ? `<button type="button" data-act="fund-edit-tx" data-id="${escapeAttr(r.paidTx.id)}" class="px-2.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold cursor-pointer">Sửa</button>
+                     <button type="button" data-act="fund-unmark-paid" data-id="${escapeAttr(r.paidTx.id)}" class="px-2.5 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-bold cursor-pointer">Hoàn tác</button>`
+                  : r.status === 'EXEMPT'
+                    ? (m.memberType !== 'Tạm dừng' ? `<button type="button" data-act="fund-toggle-exempt" data-id="${escapeAttr(m.id)}" data-val="false" class="px-2.5 py-1.5 rounded-xl bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 text-xs font-bold cursor-pointer">Bỏ miễn</button>` : '') +
+                      `<button type="button" data-act="fund-mark-paid" data-id="${escapeAttr(m.id)}" class="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold cursor-pointer">✓ Đã đóng</button>`
+                    : `<button type="button" data-act="fund-toggle-exempt" data-id="${escapeAttr(m.id)}" data-val="true" class="px-2.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 text-xs font-bold cursor-pointer">Miễn</button>
+                       <button type="button" data-act="fund-mark-paid" data-id="${escapeAttr(m.id)}" class="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold cursor-pointer">✓ Đã đóng</button>`
+              ) : ''}
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+  }
+
+  renderFundDebtSummary(monthStr, members, cfg);
+}
+
+function renderFundDebtSummary(targetMonthStr, members, cfg) {
+  const startMonth = cfg.startMonth || targetMonthStr;
+  const months = enumerateMonths(startMonth, targetMonthStr);
+  const rangeEl = document.getElementById('fundDebtRangeLabel');
+  const badgeEl = document.getElementById('fundDebtCountBadge');
+  const listEl = document.getElementById('fundDebtList');
+  if (!listEl) return;
+  if (rangeEl) rangeEl.textContent = `Từ tháng ${formatMonthVN(startMonth)} đến tháng ${formatMonthVN(targetMonthStr)} (${months.length} kỳ • ${formatVND(cfg.monthlyAmount)}/tháng).`;
+
+  const debtors = [];
+  members.forEach(m => {
+    if (m.memberType === 'Tạm dừng') return;
+    const unpaidMonths = months.filter(ym => !getMemberPaidTxForMonth(m.id, ym) && !isMemberExemptForMonth(m, ym, cfg));
+    if (unpaidMonths.length > 0) {
+      debtors.push({ member: m, unpaidMonths, oweAmt: unpaidMonths.length * (Number(cfg.monthlyAmount) || 20000) });
+    }
+  });
+  debtors.sort((a, b) => b.unpaidMonths.length - a.unpaidMonths.length || a.member.name.localeCompare(b.member.name, 'vi'));
+
+  if (badgeEl) {
+    badgeEl.textContent = debtors.length === 0 ? 'Không có nợ ✓' : `${debtors.length} TV nợ`;
+    badgeEl.className = debtors.length === 0
+      ? 'px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-xs font-bold shrink-0'
+      : 'px-2.5 py-1 rounded-full bg-amber-50 text-amber-800 border border-amber-200 text-xs font-bold shrink-0';
+  }
+  if (debtors.length === 0) {
+    listEl.innerHTML = '<div class="py-3 text-center text-xs text-emerald-700 font-semibold">Tất cả thành viên đang hoạt động đều đã đóng đủ quỹ!</div>';
+    return;
+  }
+  listEl.innerHTML = debtors.map(d => `
+    <div class="p-3 rounded-xl bg-slate-50 border border-slate-200/80 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
+      <div class="min-w-0">
+        <span class="font-bold text-slate-900">${escapeHtml(d.member.name)}</span>
+        <span class="font-mono text-slate-500 ml-1">(${escapeHtml(d.member.mssv)})</span>
+        <div class="text-slate-500 mt-0.5">Thiếu: ${d.unpaidMonths.map(formatMonthVN).join(', ')}</div>
+      </div>
+      <span class="px-2.5 py-1 rounded-lg bg-rose-50 text-rose-700 border border-rose-200 font-extrabold shrink-0">${d.unpaidMonths.length} tháng • ${formatVND(d.oweAmt)}</span>
+    </div>
+  `).join('');
+}
+
+function toggleFundBatchMember(memberId) {
+  if (selectedFundBatchMemberIds.has(memberId)) selectedFundBatchMemberIds.delete(memberId);
+  else selectedFundBatchMemberIds.add(memberId);
+  renderFundDues();
+}
+
+function selectAllUnpaidFundMembers() {
+  const monthStr = (document.getElementById('fundDuesMonth') && document.getElementById('fundDuesMonth').value) || getLocalMonthString();
+  const cfg = getFundConfigSafe();
+  getDueMembersForFund().forEach(m => {
+    const paid = getMemberPaidTxForMonth(m.id, monthStr);
+    const exempt = isMemberExemptForMonth(m, monthStr, cfg) || m.memberType === 'Tạm dừng';
+    if (!paid && !exempt) selectedFundBatchMemberIds.add(m.id);
+  });
+  renderFundDues();
+}
+
+function clearFundBatchSelection() {
+  selectedFundBatchMemberIds.clear();
+  renderFundDues();
+}
+
+function updateFundBatchUI() {
+  const cnt = selectedFundBatchMemberIds.size;
+  const cfg = getFundConfigSafe();
+  const badge = document.getElementById('fundBatchSelectedBadge');
+  const btn = document.getElementById('btnFundMarkBatchPaid');
+  if (badge) badge.textContent = `Đã chọn: ${cnt} TV`;
+  if (btn) {
+    btn.disabled = cnt === 0;
+    btn.textContent = cnt > 0
+      ? `✓ Đánh dấu đã đóng ${cnt} TV (+${formatVND(cnt * (Number(cfg.monthlyAmount) || 20000))})`
+      : '✓ Đánh dấu đã đóng hàng loạt';
+  }
+}
+
+async function markSingleFundMemberPaid(memberId) {
+  if (!canManageFund()) return;
+  const monthStr = (document.getElementById('fundDuesMonth') && document.getElementById('fundDuesMonth').value) || getLocalMonthString();
+  const cfg = getFundConfigSafe();
+  const m = appState.members.find(x => x.id === memberId);
+  if (!m) return;
+  const txObj = {
+    id: 'ftx_dues_' + Date.now(),
+    type: 'in',
+    category: 'Quỹ tháng',
+    amount: Math.round(Number(cfg.monthlyAmount) || 20000),
+    date: getLocalDateString(),
+    month: monthStr,
+    memberId: m.id,
+    note: `Đóng quỹ tháng ${formatMonthVN(monthStr)} - ${m.name} (${m.mssv})`,
+    receiptUrl: '',
+    fromDues: true
+  };
+  const res = await applyServerOperation('ADD_FUND_TX', { tx: txObj });
+  if (!res || !res.ok) return;
+  if (res.json && res.json.addedTxId) {
+    pushUndoOp({ type: 'ADD_FUND_TX', txId: res.json.addedTxId });
+    if (mySessionOpUndoStack.length > 20) mySessionOpUndoStack.shift();
+    updateGlobalUndoRedoUI();
+  }
+  renderFundDues();
+  renderFundLedger();
+  showToast(`Đã ghi nhận ${m.name} đóng quỹ T${formatMonthVN(monthStr)} (+${formatVND(txObj.amount)})!`, 'success', { showUndo: true });
+}
+
+async function markSelectedFundMembersPaid() {
+  if (!canManageFund() || selectedFundBatchMemberIds.size === 0) return;
+  const monthStr = (document.getElementById('fundDuesMonth') && document.getElementById('fundDuesMonth').value) || getLocalMonthString();
+  const cfg = getFundConfigSafe();
+  const ids = Array.from(selectedFundBatchMemberIds);
+  const res = await applyServerOperation('MARK_FUND_PAID_BATCH', {
+    memberIds: ids,
+    month: monthStr,
+    date: getLocalDateString(),
+    amount: Math.round(Number(cfg.monthlyAmount) || 20000)
+  });
+  if (!res || !res.ok) return;
+  selectedFundBatchMemberIds.clear();
+  if (res.json && Array.isArray(res.json.createdIds) && res.json.createdIds.length > 0) {
+    pushUndoOp({ type: 'ADD_FUND_BATCH', txIds: res.json.createdIds });
+    if (mySessionOpUndoStack.length > 20) mySessionOpUndoStack.shift();
+    updateGlobalUndoRedoUI();
+  }
+  renderFundDues();
+  renderFundLedger();
+  showToast(`Đã đánh dấu đóng quỹ T${formatMonthVN(monthStr)} cho ${(res.json && res.json.addedCount) || ids.length} TV!`, 'success', { showUndo: true });
+}
+
+async function toggleFundMemberExempt(memberId, exempt) {
+  if (!canManageFund()) return;
+  const monthStr = (document.getElementById('fundDuesMonth') && document.getElementById('fundDuesMonth').value) || getLocalMonthString();
+  const res = await applyServerOperation('SET_FUND_EXEMPT', { memberId, month: monthStr, exempt });
+  if (!res || !res.ok) return;
+  renderFundDues();
+  showToast(exempt ? `Đã đánh dấu miễn đóng T${formatMonthVN(monthStr)}.` : `Đã bỏ miễn đóng T${formatMonthVN(monthStr)}.`, 'info');
+}
+
+function populateFundLedgerCategoryFilter() {
+  const sel = document.getElementById('fundLedgerCategory');
+  if (!sel) return;
+  const cur = sel.value || 'ALL';
+  const allCats = [...FUND_CATEGORIES_IN, ...FUND_CATEGORIES_OUT];
+  sel.innerHTML = '<option value="ALL">Tất cả hạng mục</option>' +
+    allCats.map(c => `<option value="${escapeAttr(c)}">${escapeHtml(c)}</option>`).join('');
+  if (cur === 'ALL' || allCats.includes(cur)) sel.value = cur;
+}
+
+function resetFundLedgerPaginationAndRender() {
+  fundLedgerCurrentPage = 1;
+  renderFundLedger();
+}
+
+function resetFundLedgerFilters() {
+  const s = document.getElementById('fundLedgerSearch');
+  const t = document.getElementById('fundLedgerType');
+  const c = document.getElementById('fundLedgerCategory');
+  const m = document.getElementById('fundLedgerMonth');
+  if (s) s.value = '';
+  if (t) t.value = 'ALL';
+  if (c) c.value = 'ALL';
+  if (m) m.value = '';
+  resetFundLedgerPaginationAndRender();
+}
+
+function changeFundLedgerPage(delta) {
+  fundLedgerCurrentPage = Math.max(1, fundLedgerCurrentPage + delta);
+  renderFundLedger();
+}
+
+function computeFundWithRunningBalance() {
+  const asc = getActiveFundTxs().slice().sort((a, b) => {
+    const cmp = String(a.date || '').localeCompare(String(b.date || ''));
+    if (cmp !== 0) return cmp;
+    return (Number(a.createdAt) || 0) - (Number(b.createdAt) || 0);
+  });
+  let running = 0;
+  const withBal = asc.map(t => {
+    const amt = Math.round(Number(t.amount) || 0);
+    running += (t.type === 'in' ? amt : -amt);
+    return { ...t, runningBalance: running };
+  });
+  return withBal.reverse();
+}
+
+function renderFundLedger() {
+  const canManage = canManageFund();
+  toggleEl('fundActionColHeader', canManage);
+  const q = (document.getElementById('fundLedgerSearch') ? document.getElementById('fundLedgerSearch').value : '').trim().toLowerCase();
+  const fType = document.getElementById('fundLedgerType') ? document.getElementById('fundLedgerType').value : 'ALL';
+  const fCat = document.getElementById('fundLedgerCategory') ? document.getElementById('fundLedgerCategory').value : 'ALL';
+  const fMonth = document.getElementById('fundLedgerMonth') ? document.getElementById('fundLedgerMonth').value : '';
+  toggleEl('btnResetFundLedger', Boolean(q || fType !== 'ALL' || fCat !== 'ALL' || fMonth));
+
+  const memberMap = Object.fromEntries((appState.members || []).map(m => [m.id, m]));
+  const allRows = computeFundWithRunningBalance();
+  const filtered = allRows.filter(t => {
+    if (fType !== 'ALL' && t.type !== fType) return false;
+    if (fCat !== 'ALL' && t.category !== fCat) return false;
+    if (fMonth) {
+      const mKey = t.month || String(t.date || '').slice(0, 7);
+      if (mKey !== fMonth) return false;
+    }
+    if (q) {
+      const mm = memberMap[t.memberId];
+      const hay = `${t.note} ${t.category} ${t.createdBy} ${t.memberName || ''} ${mm ? mm.name + ' ' + mm.mssv : ''}`.toLowerCase();
+      if (!hay.includes(q)) return false;
+    }
+    return true;
+  });
+
+  const tbody = document.getElementById('fundLedgerTableBody');
+  const mobileList = document.getElementById('fundLedgerMobileList');
+  const pagerEl = document.getElementById('fundLedgerPaginationBar');
+  const countEl = document.getElementById('fundLedgerCountInfo');
+  if (!tbody || !mobileList) return;
+
+  if (filtered.length === 0) {
+    if (countEl) countEl.textContent = '0 giao dịch';
+    tbody.innerHTML = `<tr><td colspan="${canManage ? 7 : 6}" class="py-12 text-center text-slate-400">Chưa có giao dịch thu/chi nào phù hợp.</td></tr>`;
+    mobileList.innerHTML = `<div class="py-10 text-center text-sm text-slate-400">Chưa có giao dịch thu/chi nào phù hợp.</div>`;
+    if (pagerEl) pagerEl.classList.add('hidden');
+    return;
+  }
+
+  const totalPages = Math.max(1, Math.ceil(filtered.length / fundLedgerPageSize));
+  if (fundLedgerCurrentPage > totalPages) fundLedgerCurrentPage = totalPages;
+  const startIdx = (fundLedgerCurrentPage - 1) * fundLedgerPageSize;
+  const pageItems = filtered.slice(startIdx, startIdx + fundLedgerPageSize);
+  if (countEl) countEl.textContent = `${filtered.length} giao dịch • Trang ${fundLedgerCurrentPage}/${totalPages}`;
+
+  tbody.innerHTML = pageItems.map(t => {
+    const isIn = t.type === 'in';
+    const badge = isIn
+      ? '<span class="px-2 py-0.5 rounded-md text-xs font-bold bg-emerald-50 text-emerald-700">Thu</span>'
+      : '<span class="px-2 py-0.5 rounded-md text-xs font-bold bg-rose-50 text-rose-700">Chi</span>';
+    const mem = t.memberId ? memberMap[t.memberId] : null;
+    const memTxt = mem ? `${mem.name} (${mem.mssv})` : (t.memberName || '');
+    const hasReceipt = Boolean(t.receiptFileId || t.receiptUrl);
+    return `
+      <tr class="hover:bg-slate-50/70 transition-colors">
+        <td class="py-3 px-4 whitespace-nowrap text-xs font-medium text-slate-600">
+          <div>${escapeHtml(formatDateVN(t.date))}</div>
+          ${t.month ? `<div class="text-slate-400">Quỹ T${escapeHtml(formatMonthVN(t.month))}</div>` : ''}
+        </td>
+        <td class="py-3 px-4">
+          <div class="flex items-center gap-1.5 flex-wrap mb-1">${badge}</div>
+          <div class="text-xs font-semibold text-slate-700">${escapeHtml(t.category)}</div>
+        </td>
+        <td class="py-3 px-4 text-xs text-slate-700 max-w-xs">
+          <div>${escapeHtml(t.note)}</div>
+          ${memTxt ? `<div class="text-slate-500 mt-0.5">TV: ${escapeHtml(memTxt)}</div>` : ''}
+          ${hasReceipt ? `<button type="button" data-act="fund-view-receipt" data-id="${escapeAttr(t.id)}" class="mt-1 inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-sky-50 hover:bg-sky-100 text-sky-700 border border-sky-200 text-xs font-bold cursor-pointer">🧾 ${t.receiptFileId ? "Xem hóa đơn Drive" : "Xem hóa đơn"}</button>` : ''}
+        </td>
+        <td class="py-3 px-3 text-right whitespace-nowrap font-extrabold ${isIn ? 'text-emerald-600' : 'text-rose-600'}">${isIn ? '+' : '−'}${formatVND(t.amount)}</td>
+        <td class="py-3 px-3 text-right whitespace-nowrap text-xs font-bold ${t.runningBalance < 0 ? 'text-rose-600' : 'text-slate-800'}">${formatVND(t.runningBalance)}</td>
+        <td class="py-3 px-4 text-xs text-slate-500 whitespace-nowrap">${escapeHtml(t.createdBy)}</td>
+        ${canManage ? `
+          <td class="py-3 px-3 text-center whitespace-nowrap">
+            <button type="button" data-act="fund-edit-tx" data-id="${escapeAttr(t.id)}" class="px-2 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold cursor-pointer mr-1">Sửa</button>
+            <button type="button" data-act="fund-delete-tx" data-id="${escapeAttr(t.id)}" class="px-2 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-bold cursor-pointer">Xóa</button>
+          </td>
+        ` : ''}
+      </tr>
+    `;
+  }).join('');
+
+  mobileList.innerHTML = pageItems.map(t => {
+    const isIn = t.type === 'in';
+    const mem = t.memberId ? memberMap[t.memberId] : null;
+    const memTxt = mem ? mem.name : (t.memberName || '');
+    const hasReceipt = Boolean(t.receiptFileId || t.receiptUrl);
+    return `
+      <div class="p-3.5 space-y-2">
+        <div class="flex items-start justify-between gap-2">
+          <div class="min-w-0">
+            <div class="flex items-center gap-1.5 flex-wrap">
+              <span class="px-1.5 py-0.5 rounded text-xs font-bold ${isIn ? 'bg-emerald-50 text-emerald-700' : 'bg-rose-50 text-rose-700'}">${isIn ? 'Thu' : 'Chi'}</span>
+              <span class="text-xs font-bold text-slate-800">${escapeHtml(t.category)}</span>
+            </div>
+            <div class="text-xs text-slate-400 mt-0.5">${escapeHtml(formatDateVN(t.date))}${t.month ? ` • T${escapeHtml(formatMonthVN(t.month))}` : ''} • ${escapeHtml(t.createdBy)}</div>
+          </div>
+          <div class="text-right shrink-0">
+            <div class="text-base font-extrabold ${isIn ? 'text-emerald-600' : 'text-rose-600'}">${isIn ? '+' : '−'}${formatVND(t.amount)}</div>
+            <div class="text-xs text-slate-400">Tồn: ${formatVND(t.runningBalance)}</div>
+          </div>
+        </div>
+        <p class="text-xs text-slate-600">${escapeHtml(t.note)}${memTxt ? ` <span class="text-slate-400">(${escapeHtml(memTxt)})</span>` : ''}</p>
+        <div class="flex items-center gap-1.5 flex-wrap">
+          ${hasReceipt ? `<button type="button" data-act="fund-view-receipt" data-id="${escapeAttr(t.id)}" class="px-2.5 py-1 rounded-lg bg-sky-50 hover:bg-sky-100 text-sky-700 border border-sky-200 text-xs font-bold cursor-pointer">🧾 Hóa đơn</button>` : ''}
+          ${canManage ? `
+            <button type="button" data-act="fund-edit-tx" data-id="${escapeAttr(t.id)}" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold cursor-pointer">Sửa</button>
+            <button type="button" data-act="fund-delete-tx" data-id="${escapeAttr(t.id)}" class="px-2.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-bold cursor-pointer">Xóa</button>
+          ` : ''}
+        </div>
+      </div>
+    `;
+  }).join('');
+
+  if (pagerEl) {
+    if (filtered.length <= fundLedgerPageSize) {
+      pagerEl.classList.add('hidden');
+      pagerEl.innerHTML = '';
+    } else {
+      pagerEl.classList.remove('hidden');
+      pagerEl.innerHTML = `
+        <span><strong>${startIdx + 1}–${Math.min(filtered.length, startIdx + fundLedgerPageSize)}</strong> / <strong>${filtered.length}</strong></span>
+        <div class="flex items-center gap-1.5">
+          <button type="button" data-act="fund-ledger-page" data-arg="-1" ${fundLedgerCurrentPage <= 1 ? 'disabled' : ''} class="px-3 py-1.5 rounded-lg border border-slate-200 bg-white font-bold disabled:opacity-40 cursor-pointer">← Trước</button>
+          <span class="px-2 font-bold text-slate-800">${fundLedgerCurrentPage}/${totalPages}</span>
+          <button type="button" data-act="fund-ledger-page" data-arg="1" ${fundLedgerCurrentPage >= totalPages ? 'disabled' : ''} class="px-3 py-1.5 rounded-lg border border-slate-200 bg-white font-bold disabled:opacity-40 cursor-pointer">Sau →</button>
+        </div>
+      `;
+    }
+  }
+}
+
+function exportFundCSV() {
+  if (!canViewFund()) return;
+  const memberMap = Object.fromEntries((appState.members || []).map(m => [m.id, m]));
+  const rowsData = computeFundWithRunningBalance().slice().reverse();
+  const headers = ['Ngày', 'Loại', 'Hạng mục', 'Số tiền (VNĐ)', 'Thành viên', 'Tháng quỹ', 'Tồn lũy kế (VNĐ)', 'Ghi chú / Minh chứng', 'Link Hóa đơn Drive', 'Người ghi nhận'];
+  const escCsv = val => {
+    let s = String(val ?? '');
+    if (typeof val === 'string' && /^[\s]*[=+\-@\t\r]/.test(s)) s = "'" + s;
+    return `"${s.replace(/"/g, '""')}"`;
+  };
+  const rows = rowsData.map(t => {
+    const mm = t.memberId ? memberMap[t.memberId] : null;
+    return [
+      t.date, t.type === 'in' ? 'Thu' : 'Chi', t.category,
+      t.type === 'in' ? t.amount : -t.amount,
+      mm ? `${mm.name} (${mm.mssv})` : (t.memberName || ''),
+      t.month || '', t.runningBalance, t.note || '', t.receiptUrl || '', t.createdBy || ''
+    ].map(escCsv).join(',');
+  });
+  const csvContent = '\uFEFF' + [headers.map(escCsv).join(','), ...rows].join('\r\n');
+  const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `So_Quy_CYD_Media_${getLocalDateString()}.csv`;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+  showToast('Đã xuất sổ quỹ ra file .CSV!', 'success');
+}
+
+function setFundTxType(type, selectedCat = null) {
+  const safeType = type === 'out' ? 'out' : 'in';
+  document.getElementById('fundTxType').value = safeType;
+  const btnIn = document.getElementById('fundTypeBtnIn');
+  const btnOut = document.getElementById('fundTypeBtnOut');
+  if (btnIn) btnIn.className = `fund-type-btn py-2.5 px-3 rounded-xl border-2 text-xs sm:text-sm font-bold cursor-pointer ${safeType === 'in' ? 'fund-type-in-active' : 'fund-type-inactive'}`;
+  if (btnOut) btnOut.className = `fund-type-btn py-2.5 px-3 rounded-xl border-2 text-xs sm:text-sm font-bold cursor-pointer ${safeType === 'out' ? 'fund-type-out-active' : 'fund-type-inactive'}`;
+
+  const catSel = document.getElementById('fundTxCategory');
+  const cats = safeType === 'in' ? FUND_CATEGORIES_IN : FUND_CATEGORIES_OUT;
+  if (catSel) {
+    catSel.innerHTML = cats.map(c => `<option value="${escapeAttr(c)}">${escapeHtml(c)}</option>`).join('');
+    if (selectedCat && cats.includes(selectedCat)) catSel.value = selectedCat;
+    else if (safeType === 'in') catSel.value = 'Quỹ tháng';
+  }
+  const isEdit = Boolean(document.getElementById('fundTxEditId').value);
+  const titleEl = document.getElementById('fundTxModalTitle');
+  const submitBtn = document.getElementById('btnSubmitFundTx');
+  if (titleEl && !isEdit) titleEl.textContent = safeType === 'in' ? 'Ghi khoản Thu mới' : 'Ghi khoản Chi mới';
+  if (submitBtn && !isEdit) submitBtn.textContent = safeType === 'in' ? 'Lưu khoản Thu' : 'Lưu khoản Chi';
+  handleFundCategoryChange();
+}
+
+function handleFundCategoryChange() {
+  const type = document.getElementById('fundTxType').value;
+  const cat = document.getElementById('fundTxCategory').value;
+  const cfg = getFundConfigSafe();
+  const isEdit = Boolean(document.getElementById('fundTxEditId').value);
+  const amtInp = document.getElementById('fundTxAmount');
+  if (!isEdit && type === 'in' && cat === 'Quỹ tháng' && amtInp && !amtInp.value) {
+    amtInp.value = Math.round(Number(cfg.monthlyAmount) || 20000);
+  }
+  toggleEl('fundTxMonthWrap', type === 'in' && cat === 'Quỹ tháng');
+}
+
+function openFundTxModal(defaultType = 'in', editTxId = null) {
+  if (!canManageFund()) { showToast('Chỉ Admin hoặc Thủ quỹ mới được ghi/sửa khoản Thu – Chi.', 'error'); return; }
+  const memSel = document.getElementById('fundTxMember');
+  if (memSel) {
+    memSel.innerHTML = '<option value="">-- Không gắn thành viên cụ thể --</option>' +
+      (appState.members || []).map(m => `<option value="${escapeAttr(m.id)}">${escapeHtml(m.name)} (${escapeHtml(m.mssv)})</option>`).join('');
+  }
+  clearFundReceiptDraft(false);
+  const fileInp = document.getElementById('fundTxReceiptFile');
+  if (fileInp) fileInp.value = '';
+
+  const editInp = document.getElementById('fundTxEditId');
+  const dateInp = document.getElementById('fundTxDate');
+  const monthInp = document.getElementById('fundTxMonth');
+  const amtInp = document.getElementById('fundTxAmount');
+  const noteInp = document.getElementById('fundTxNote');
+  const urlInp = document.getElementById('fundTxReceiptUrl');
+  const titleEl = document.getElementById('fundTxModalTitle');
+  const submitBtn = document.getElementById('btnSubmitFundTx');
+
+  if (editTxId) {
+    const tx = getActiveFundTxs().find(t => t.id === editTxId);
+    if (!tx) return;
+    editInp.value = tx.id;
+    titleEl.textContent = `Sửa phiếu ${tx.type === 'in' ? 'Thu' : 'Chi'}`;
+    submitBtn.textContent = 'Lưu thay đổi';
+    setFundTxType(tx.type, tx.category);
+    dateInp.value = tx.date || getLocalDateString();
+    monthInp.value = tx.month || getLocalMonthString();
+    amtInp.value = Math.round(Number(tx.amount) || 0);
+    memSel.value = tx.memberId || '';
+    noteInp.value = tx.note || '';
+    urlInp.value = tx.receiptFileId ? '' : (tx.receiptUrl || '');
+    if (tx.receiptFileId || tx.receiptUrl) {
+      toggleEl('btnFundRemoveReceipt', true);
+      const box = document.getElementById('fundTxReceiptPreviewBox');
+      const img = document.getElementById('fundTxReceiptPreviewImg');
+      const info = document.getElementById('fundTxReceiptPreviewInfo');
+      if (box) box.classList.remove('hidden');
+      if (img) img.classList.add('hidden');
+      if (info) info.textContent = tx.receiptName ? `Đã lưu trên Drive: ${tx.receiptName}` : `Đính kèm link: ${tx.receiptUrl}`;
+    }
+  } else {
+    editInp.value = '';
+    dateInp.value = getLocalDateString();
+    monthInp.value = (document.getElementById('fundDuesMonth') && document.getElementById('fundDuesMonth').value) || getLocalMonthString();
+    amtInp.value = defaultType === 'in' ? Math.round(Number(getFundConfigSafe().monthlyAmount) || 20000) : '';
+    memSel.value = '';
+    noteInp.value = '';
+    urlInp.value = '';
+    setFundTxType(defaultType);
+  }
+
+  const modal = document.getElementById('fundTxModal');
+  if (modal) {
+    modal.classList.remove('hidden');
+    modal.classList.add('flex');
+  }
+}
+
+function closeFundTxModal() {
+  const modal = document.getElementById('fundTxModal');
+  if (modal) {
+    modal.classList.add('hidden');
+    modal.classList.remove('flex');
+  }
+  clearFundReceiptDraft(false);
+}
+
+function clearFundReceiptDraft(markRemoveExisting) {
+  fundReceiptDraft = null;
+  fundReceiptRemoveFlag = Boolean(markRemoveExisting);
+  const fileInp = document.getElementById('fundTxReceiptFile');
+  const urlInp = document.getElementById('fundTxReceiptUrl');
+  const box = document.getElementById('fundTxReceiptPreviewBox');
+  const img = document.getElementById('fundTxReceiptPreviewImg');
+  if (fileInp) fileInp.value = '';
+  if (markRemoveExisting && urlInp) urlInp.value = '';
+  if (box) box.classList.add('hidden');
+  if (img) { img.src = ''; img.classList.remove('hidden'); }
+  toggleEl('btnFundRemoveReceipt', false);
+}
+
+function handleFundReceiptFileChange(e) {
+  const file = e.target.files && e.target.files[0];
+  if (!file) return;
+  if (file.size > 6 * 1024 * 1024) {
+    showToast('Ảnh hóa đơn vượt quá 6MB. Vui lòng chọn ảnh nhỏ hơn.', 'error');
+    e.target.value = '';
+    return;
+  }
+  const reader = new FileReader();
+  reader.onload = ev => {
+    const img = new Image();
+    img.onload = () => {
+      try {
+        const maxSide = 1280;
+        let w = img.width, h = img.height;
+        if (w > maxSide || h > maxSide) {
+          const ratio = Math.min(maxSide / w, maxSide / h);
+          w = Math.round(w * ratio);
+          h = Math.round(h * ratio);
+        }
+        const canvas = document.createElement('canvas');
+        canvas.width = w;
+        canvas.height = h;
+        const ctx = canvas.getContext('2d');
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, w, h);
+        ctx.drawImage(img, 0, 0, w, h);
+        const dataUrl = canvas.toDataURL('image/jpeg', 0.78);
+        const b64 = dataUrl.split(',')[1] || '';
+        fundReceiptDraft = { name: file.name, mimeType: 'image/jpeg', base64: b64, previewUrl: dataUrl };
+        fundReceiptRemoveFlag = false;
+
+        const box = document.getElementById('fundTxReceiptPreviewBox');
+        const pImg = document.getElementById('fundTxReceiptPreviewImg');
+        const info = document.getElementById('fundTxReceiptPreviewInfo');
+        if (box) box.classList.remove('hidden');
+        if (pImg) { pImg.src = dataUrl; pImg.classList.remove('hidden'); }
+        const kb = Math.round((b64.length * 0.75) / 1024);
+        if (info) info.textContent = `Sẵn sàng tải lên Drive: ${file.name} (~${kb} KB sau nén)`;
+        toggleEl('btnFundRemoveReceipt', true);
+      } catch (err) {
+        showToast('Không thể nén ảnh hóa đơn này.', 'error');
+      }
+    };
+    img.onerror = () => showToast('File ảnh không hợp lệ.', 'error');
+    img.src = ev.target.result;
+  };
+  reader.readAsDataURL(file);
+}
+
+async function submitFundTxForm(e) {
+  e.preventDefault();
+  if (!canManageFund()) return;
+  const editId = document.getElementById('fundTxEditId').value;
+  const type = document.getElementById('fundTxType').value;
+  const category = document.getElementById('fundTxCategory').value;
+  const date = document.getElementById('fundTxDate').value;
+  const amount = Math.round(Number(document.getElementById('fundTxAmount').value) || 0);
+  const memberId = document.getElementById('fundTxMember').value;
+  const monthWrap = document.getElementById('fundTxMonthWrap');
+  const month = (monthWrap && !monthWrap.classList.contains('hidden')) ? document.getElementById('fundTxMonth').value : '';
+  const note = document.getElementById('fundTxNote').value.trim();
+  const receiptUrl = document.getElementById('fundTxReceiptUrl').value.trim();
+
+  if (amount <= 0) { showToast('Số tiền phải lớn hơn 0đ.', 'error'); return; }
+  if (type === 'in' && category === 'Quỹ tháng' && !month) { showToast('Vui lòng chọn tháng áp dụng cho khoản Quỹ tháng.', 'error'); return; }
+  if (!note && !fundReceiptDraft && !receiptUrl && (!editId || fundReceiptRemoveFlag)) {
+    showToast('Vui lòng nhập ghi chú minh chứng hoặc đính kèm hóa đơn.', 'error');
+    return;
+  }
+
+  const btn = document.getElementById('btnSubmitFundTx');
+  if (btn) { btn.disabled = true; btn.textContent = fundReceiptDraft ? 'Đang tải hóa đơn lên Drive...' : 'Đang lưu...'; }
+
+  const txPayload = { type, category, amount, date, month, memberId, note };
+  if (receiptUrl) txPayload.receiptUrl = receiptUrl;
+  const opPayload = { tx: txPayload };
+  if (fundReceiptDraft) opPayload.receiptUpload = { name: fundReceiptDraft.name, mimeType: fundReceiptDraft.mimeType, base64: fundReceiptDraft.base64 };
+  if (editId) {
+    txPayload.id = editId;
+    if (fundReceiptRemoveFlag) opPayload.removeReceipt = true;
+  } else {
+    txPayload.id = 'ftx_' + Date.now();
+  }
+
+  const res = await applyServerOperation(editId ? 'UPDATE_FUND_TX' : 'ADD_FUND_TX', opPayload);
+  if (btn) { btn.disabled = false; btn.textContent = editId ? 'Lưu thay đổi' : (type === 'in' ? 'Lưu khoản Thu' : 'Lưu khoản Chi'); }
+  if (!res || !res.ok) return;
+
+  if (!editId && res.json && res.json.addedTxId) {
+    pushUndoOp({ type: 'ADD_FUND_TX', txId: res.json.addedTxId });
+    if (mySessionOpUndoStack.length > 20) mySessionOpUndoStack.shift();
+    updateGlobalUndoRedoUI();
+  }
+  closeFundTxModal();
+  renderFundDues();
+  renderFundLedger();
+  showToast(editId ? 'Đã cập nhật phiếu quỹ!' : `Đã ghi ${type === 'in' ? 'Thu +' : 'Chi −'}${formatVND(amount)} vào sổ quỹ!`, 'success', { showUndo: !editId });
+}
+
+function confirmDeleteFundTx(txId, isFromDues) {
+  if (!canManageFund()) return;
+  const tx = getActiveFundTxs().find(t => t.id === txId);
+  if (!tx) return;
+  openConfirmModal(
+    isFromDues ? 'Hoàn tác đánh dấu đã đóng quỹ?' : 'Xóa phiếu thu/chi này?',
+    `${tx.type === 'in' ? 'Thu +' : 'Chi −'}${formatVND(tx.amount)} • ${tx.category} ("${tx.note}"). Dữ liệu vẫn được giữ vết trong AUDIT_LOG.`,
+    async () => {
+      const res = await applyServerOperation('DELETE_FUND_TX', { txId });
+      if (!res || !res.ok) return;
+      pushUndoOp({ type: 'DELETE_FUND_TX', txId });
+      if (mySessionOpUndoStack.length > 20) mySessionOpUndoStack.shift();
+      updateGlobalUndoRedoUI();
+      renderFundDues();
+      renderFundLedger();
+      showToast(isFromDues ? 'Đã chuyển về chưa đóng quỹ.' : 'Đã xóa phiếu quỹ và tính lại tồn quỹ.', 'info', { showUndo: true });
+    }
+  );
+}
+
+async function openFundReceiptModal(txId) {
+  const tx = getActiveFundTxs().find(t => t.id === txId);
+  if (!tx) return;
+  const modal = document.getElementById('fundReceiptModal');
+  const titleEl = document.getElementById('fundReceiptModalTitle');
+  const subEl = document.getElementById('fundReceiptModalSubtitle');
+  const bodyEl = document.getElementById('fundReceiptModalBody');
+  const linkEl = document.getElementById('fundReceiptDriveLink');
+  if (!modal || !bodyEl) return;
+
+  titleEl.textContent = `${tx.type === 'in' ? 'Thu +' : 'Chi −'}${formatVND(tx.amount)} • ${tx.category}`;
+  subEl.textContent = `${formatDateVN(tx.date)} • ${tx.note || ''}`;
+  const canViewFundFlag = canViewFund();
+  const safeUrl = canViewFundFlag ? sanitizeSafeUrl(tx.receiptUrl) : '';
+  if (linkEl) {
+    if (!tx.receiptFileId && canViewFundFlag && safeUrl && /^https?:\/\//i.test(safeUrl)) {
+      linkEl.href = safeUrl;
+      linkEl.classList.remove('hidden');
+    } else {
+      linkEl.href = '#';
+      linkEl.classList.add('hidden');
+    }
+  }
+  modal.classList.remove('hidden');
+  modal.classList.add('flex');
+
+  if (!tx.receiptFileId) {
+    if (safeUrl) {
+      const isDirectImg = /\.(png|jpe?g|webp|gif)(\?.*)?$/i.test(safeUrl);
+      bodyEl.innerHTML = isDirectImg
+        ? `<img src="${escapeAttr(safeUrl)}" alt="Hóa đơn" class="fund-receipt-img shadow-sm border border-slate-200" />`
+        : `<div class="py-8 text-center space-y-2"><p class="text-sm font-semibold text-slate-700">Chứng từ được lưu dưới dạng liên kết ngoài.</p><p class="text-xs text-slate-500">Bấm nút <strong>"Mở trên Google Drive ↗"</strong> bên dưới để xem chi tiết.</p></div>`;
+    } else {
+      bodyEl.innerHTML = '<p class="text-xs text-slate-400 py-8">Không có tệp hóa đơn đính kèm.</p>';
+    }
+    return;
+  }
+
+  bodyEl.innerHTML = '<p class="text-xs font-semibold text-slate-500 py-10">Đang tải ảnh hóa đơn từ Google Drive...</p>';
+  try {
+    const url = getCloudApiUrl();
+    const tok = getSessionTokenData();
+    const res = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify({ action: 'GET_FUND_RECEIPT', sessionToken: tok.token, fileId: tx.receiptFileId })
+    });
+    const json = await res.json();
+    if (!json || !json.ok || !json.dataUrl) {
+      bodyEl.innerHTML = `<div class="py-8 text-center space-y-2"><p class="text-xs font-semibold text-rose-600">${escapeHtml((json && json.error) || 'Không tải được ảnh xem trước.')}</p><p class="text-xs text-slate-500">Nếu có quyền truy cập Drive, anh/chị có thể bấm nút "Mở trên Google Drive ↗" bên dưới.</p></div>`;
+      return;
+    }
+    bodyEl.innerHTML = `<img src="${escapeAttr(json.dataUrl)}" alt="Hóa đơn" class="fund-receipt-img shadow-sm border border-slate-200" /><div class="text-xs text-slate-500 font-mono">${escapeHtml(json.name || '')}</div>`;
+    if (linkEl && canViewFundFlag && json.viewUrl && /^https?:\/\//i.test(json.viewUrl)) {
+      linkEl.href = json.viewUrl;
+      linkEl.classList.remove('hidden');
+    }
+  } catch (err) {
+    bodyEl.innerHTML = '<p class="text-xs font-semibold text-rose-600 py-8">Lỗi kết nối khi tải ảnh hóa đơn từ Google Drive.</p>';
+  }
+}
+
+function closeFundReceiptModal() {
+  const modal = document.getElementById('fundReceiptModal');
+  if (modal) {
+    modal.classList.add('hidden');
+    modal.classList.remove('flex');
+  }
+}
+
+function renderFundConfigForm() {
+  const cfg = getFundConfigSafe();
+  const canManage = canManageFund();
+  const setVal = (id, v) => { const e = document.getElementById(id); if (e) { e.value = v; e.disabled = !canManage; } };
+  setVal('fundCfgAmount', Math.round(Number(cfg.monthlyAmount) || 20000));
+  setVal('fundCfgDueDay', Number(cfg.dueDay) || 10);
+  setVal('fundCfgStartMonth', cfg.startMonth || getLocalMonthString());
+  setVal('fundCfgBankName', cfg.bankName || '');
+  setVal('fundCfgAccountNumber', cfg.accountNumber || '');
+  setVal('fundCfgAccountHolder', cfg.accountHolder || '');
+  setVal('fundCfgTransferTemplate', cfg.transferTemplate || 'CYD QUY T{THANG} {MSSV}');
+  toggleEl('btnSaveFundConfig', canManage);
+}
+
+async function saveFundConfigForm(e) {
+  e.preventDefault();
+  if (!canManageFund()) return;
+  const config = {
+    monthlyAmount: Math.round(Number(document.getElementById('fundCfgAmount').value) || 20000),
+    dueDay: Number(document.getElementById('fundCfgDueDay').value) || 10,
+    startMonth: document.getElementById('fundCfgStartMonth').value.trim(),
+    bankName: document.getElementById('fundCfgBankName').value.trim(),
+    accountNumber: document.getElementById('fundCfgAccountNumber').value.trim(),
+    accountHolder: document.getElementById('fundCfgAccountHolder').value.trim(),
+    transferTemplate: document.getElementById('fundCfgTransferTemplate').value.trim() || 'CYD QUY T{THANG} {MSSV}'
+  };
+  const res = await applyServerOperation('UPDATE_FUND_CONFIG', { config });
+  if (!res || !res.ok) return;
+  renderFundDues();
+  renderFundKpis();
+  showToast('Đã lưu cài đặt thu quỹ & số tài khoản!', 'success');
+}
+
+
+function buildProfilePrivacyAndFundHtml(u, linkedMem) {
+  const allowPublic = u.allowPublicHistory !== false;
+  const privacyHtml = `
+    <div class="p-3.5 rounded-2xl bg-slate-50 border border-slate-200/80 flex items-center justify-between gap-3">
+      <div class="min-w-0">
+        <div class="text-xs font-bold text-slate-800">Cho người khác xem lịch sử cá nhân</div>
+        <div class="text-[11px] text-slate-500 mt-0.5">${allowPublic ? 'Đang bật — hiển thị ở Thông tin chung & Nhật ký' : 'Đang tắt — ẩn với thành viên khác • Admin vẫn xem được để đối soát'}</div>
+      </div>
+      <input type="checkbox" ${allowPublic ? 'checked' : ''} data-change-act="toggle-history-privacy" aria-label="Cho người khác xem lịch sử cá nhân" class="w-5 h-5 rounded shrink-0 cursor-pointer" />
+    </div>
+  `;
+
+  let summary = personalFundSummaryState;
+  if (!summary && linkedMem) {
+    const cfg = getFundConfigSafe();
+    const curYm = getLocalMonthString();
+    const txs = getActiveFundTxs();
+    const startYm = cfg.startMonth || curYm;
+    const months = enumerateMonths(startYm, curYm);
+    const history = months.slice().reverse().map(ym => {
+      const paidTx = txs.find(t => t.type === 'in' && t.category === 'Quỹ tháng' && t.memberId === linkedMem.id && t.month === ym);
+      const isExempt = !paidTx && (isMemberExemptForMonth(linkedMem, ym, cfg) || linkedMem.memberType === 'Tạm dừng');
+      return {
+        month: ym,
+        status: paidTx ? 'PAID' : (isExempt ? 'EXEMPT' : 'UNPAID'),
+        amount: paidTx ? Number(paidTx.amount) : Number(cfg.monthlyAmount || 20000),
+        date: paidTx ? paidTx.date : '',
+        hasReceipt: Boolean(paidTx && (paidTx.receiptFileId || paidTx.receiptUrl))
+      };
+    });
+    const unpaidMonths = history.filter(h => h.status === 'UNPAID');
+    summary = {
+      memberId: linkedMem.id,
+      monthlyAmount: Number(cfg.monthlyAmount || 20000),
+      unpaidCount: unpaidMonths.length,
+      unpaidTotal: unpaidMonths.length * Number(cfg.monthlyAmount || 20000),
+      history
+    };
+  }
+  if (!summary || !Array.isArray(summary.history) || summary.history.length === 0) {
+    return privacyHtml;
+  }
+
+  const rowsHtml = summary.history.map(h => {
+    const badge = h.status === 'PAID'
+      ? `<span class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">✓ Đã đóng${h.date ? ' (' + escapeHtml(formatDateVN(h.date)) + ')' : ''}</span>`
+      : h.status === 'EXEMPT'
+        ? '<span class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-slate-100 text-slate-600 border border-slate-300">Miễn đóng</span>'
+        : '<span class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-rose-50 text-rose-700 border border-rose-200">Chưa đóng</span>';
+    return `
+      <div class="px-3 py-2 rounded-xl bg-white border border-slate-200/80 flex items-center justify-between gap-2 text-xs">
+        <div class="font-bold text-slate-800">Tháng ${escapeHtml(formatMonthVN(h.month))}</div>
+        <div class="flex items-center gap-2">${badge}<span class="font-extrabold text-slate-700">${formatVND(h.amount)}</span></div>
+      </div>
+    `;
+  }).join('');
+
+  const fundHtml = `
+    <div class="p-4 rounded-2xl bg-slate-50 border border-slate-200/80 space-y-2.5">
+      <div class="flex items-center justify-between gap-2">
+        <div class="text-xs font-bold uppercase text-slate-400">Lịch sử đóng quỹ cá nhân</div>
+        <span class="px-2 py-0.5 rounded-full text-[11px] font-bold ${summary.unpaidCount > 0 ? 'bg-rose-50 text-rose-700 border border-rose-200' : 'bg-emerald-50 text-emerald-700 border border-emerald-200'}">
+          ${summary.unpaidCount > 0 ? `Còn nợ ${summary.unpaidCount} kỳ (${formatVND(summary.unpaidTotal)})` : 'Đã đóng đủ ✓'}
+        </span>
+      </div>
+      <div class="space-y-1.5 max-h-64 overflow-y-auto pr-1">${rowsHtml}</div>
+    </div>
+  `;
+  return privacyHtml + fundHtml;
+}
+
+async function togglePersonalHistoryPrivacy(allowPublic) {
+  const u = appState.currentUser;
+  if (!u) return;
+  const prev = u.allowPublicHistory !== false;
+  u.allowPublicHistory = Boolean(allowPublic);
+  if (u.memberId) memberPrivacyMap[u.memberId] = u.allowPublicHistory;
+  renderProfileModalContent();
+  const res = await applyServerOperation('UPDATE_PROFILE', { allowPublicHistory: u.allowPublicHistory });
+  if (!res || !res.ok) {
+    u.allowPublicHistory = prev;
+    if (u.memberId) memberPrivacyMap[u.memberId] = prev;
+    renderProfileModalContent();
+    return;
+  }
+  renderRanking();
+  renderLogs();
+  showToast(u.allowPublicHistory ? 'Đã bật quyền cho người khác xem lịch sử cá nhân.' : 'Đã tắt quyền xem lịch sử cá nhân (Admin vẫn xem được).', 'info');
+}
+
+function maybeShowFundReminderModal() {
+  if (forcedPasswordChangeActive) return;
+  const s = personalFundSummaryState;
+  if (!s || s.currentMonthStatus !== 'UNPAID') return;
+  if (fundReminderDismissedMonth === s.currentMonth) return;
+
+  const modal = document.getElementById('fundReminderModal');
+  const body = document.getElementById('fundReminderBody');
+  if (!modal || !body) return;
+
+  const transferNote = String(s.transferTemplate || 'CYD QUY T{THANG} {MSSV}')
+    .replace(/\{THANG\}/gi, formatMonthVN(s.currentMonth))
+    .replace(/\{MSSV\}/gi, (appState.currentUser && appState.currentUser.username) || 'MSSV');
+
+  body.innerHTML = `
+    <div class="p-3.5 rounded-2xl bg-amber-50 border border-amber-200 text-xs text-amber-900 leading-relaxed">
+      Bạn chưa ghi nhận đóng quỹ tháng <strong>${escapeHtml(formatMonthVN(s.currentMonth))}</strong> (mức cố định <strong>${formatVND(s.monthlyAmount)}</strong>, hạn đóng ngày <strong>${escapeHtml(s.dueDay)}</strong> hàng tháng).
+      ${s.unpaidCount > 1 ? `<div class="mt-1">Tổng cộng đang còn <strong>${escapeHtml(s.unpaidCount)} kỳ</strong> chưa đóng (<strong>${formatVND(s.unpaidTotal)}</strong>).</div>` : ''}
+    </div>
+    ${s.accountNumber ? `
+      <div class="p-3.5 rounded-2xl bg-slate-50 border border-slate-200/80 space-y-1.5 text-xs">
+        <div class="font-bold text-slate-800">${escapeHtml(s.bankName || 'Ngân hàng')} • <span class="font-mono font-extrabold text-slate-900">${escapeHtml(s.accountNumber)}</span></div>
+        ${s.accountHolder ? `<div class="text-slate-600">Chủ TK: <strong>${escapeHtml(s.accountHolder)}</strong></div>` : ''}
+        <div class="text-slate-500">Nội dung CK: <span class="font-mono font-semibold text-slate-700">${escapeHtml(transferNote)}</span></div>
+        <div class="flex items-center gap-2 pt-1">
+          <button type="button" data-act="fund-copy-stk" data-val="${escapeAttr(s.accountNumber)}" class="px-3 py-1.5 rounded-xl btn-theme text-xs font-bold cursor-pointer">📋 Copy STK</button>
+          <button type="button" data-act="fund-copy-note" data-val="${escapeAttr(transferNote)}" class="px-3 py-1.5 rounded-xl bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 text-xs font-bold cursor-pointer">Copy nội dung</button>
+        </div>
+      </div>
+    ` : ''}
+  `;
+  const openFundBtn = document.getElementById('btnReminderOpenFund');
+  if (openFundBtn) openFundBtn.classList.toggle('hidden', !canViewFund());
+  modal.classList.remove('hidden');
+  modal.classList.add('flex');
+}
+
+function closeFundReminderModal() {
+  const s = personalFundSummaryState;
+  if (s && s.currentMonth) fundReminderDismissedMonth = s.currentMonth;
+  const modal = document.getElementById('fundReminderModal');
+  if (!modal) return;
+  modal.classList.add('hidden');
+  modal.classList.remove('flex');
+}
+
 let delegatedEventsBound = false;
 function setupDelegatedAppEvents() {
   if (delegatedEventsBound) return;
@@ -5679,6 +7354,77 @@ function setupDelegatedAppEvents() {
       case 'save-rule':
         if (id) saveRuleSection(id);
         break;
+      case 'fund-copy-stk':
+        copyTextToClipboard(el.getAttribute('data-val') || '', 'Đã sao chép số tài khoản!');
+        break;
+      case 'fund-copy-note':
+        copyTextToClipboard(el.getAttribute('data-val') || '', 'Đã sao chép nội dung chuyển khoản!');
+        break;
+      case 'fund-goto-config':
+        switchFundSubtab('config');
+        break;
+      case 'fund-mark-paid':
+        if (id) markSingleFundMemberPaid(id);
+        break;
+      case 'fund-unmark-paid':
+        if (id) confirmDeleteFundTx(id, true);
+        break;
+      case 'fund-toggle-exempt':
+        if (id) toggleFundMemberExempt(id, el.getAttribute('data-val') === 'true');
+        break;
+      case 'fund-quick-amt': {
+        const amtInp = document.getElementById('fundTxAmount');
+        if (amtInp) amtInp.value = el.getAttribute('data-amt') || '20000';
+        break;
+      }
+      case 'fund-edit-tx':
+        if (id) openFundTxModal('in', id);
+        break;
+      case 'fund-delete-tx':
+        if (id) confirmDeleteFundTx(id, false);
+        break;
+      case 'fund-view-receipt':
+        if (id) openFundReceiptModal(id);
+        break;
+      case 'fund-ledger-page':
+        changeFundLedgerPage(Number(el.getAttribute('data-arg')) || 0);
+        break;
+      case 'public-fund-log-page':
+        changePublicFundLogPage(Number(el.getAttribute('data-arg')) || 0);
+        break;
+      case 'mnav-tab': {
+        const t = el.getAttribute('data-tab');
+        if (t) switchTab(t);
+        break;
+      }
+      case 'mnav-profile':
+        openProfileModal();
+        break;
+      case 'mnav-more':
+        openMobileMoreSheet();
+        break;
+      case 'msheet-tab': {
+        const t = el.getAttribute('data-tab');
+        closeMobileMoreSheet();
+        if (t) switchTab(t);
+        break;
+      }
+      case 'msheet-profile':
+        closeMobileMoreSheet();
+        openProfileModal();
+        break;
+      case 'msheet-pwa':
+        closeMobileMoreSheet();
+        openPwaInstallModal();
+        break;
+      case 'msheet-changepwd':
+        closeMobileMoreSheet();
+        openChangePasswordModal();
+        break;
+      case 'msheet-quicksearch':
+        closeMobileMoreSheet();
+        openQuickSearchModal();
+        break;
       default:
         break;
     }
@@ -5693,6 +7439,11 @@ function setupDelegatedAppEvents() {
     } else if (act === 'toggle-scoring-member') {
       const id = el.getAttribute('data-id');
       if (id) toggleScoringMember(id);
+    } else if (act === 'toggle-fund-batch-member') {
+      const id = el.getAttribute('data-id');
+      if (id) toggleFundBatchMember(id);
+    } else if (act === 'toggle-history-privacy') {
+      togglePersonalHistoryPrivacy(el.checked);
     }
   });
 
@@ -5783,7 +7534,10 @@ function initApp() {
     mobileMoreSheet: closeMobileMoreSheet,
     profileModal: closeProfileModal,
     quickSearchModal: closeQuickSearchModal,
-    newYearModal: closeNewYearModal
+    newYearModal: closeNewYearModal,
+    fundTxModal: closeFundTxModal,
+    fundReceiptModal: closeFundReceiptModal,
+    fundReminderModal: closeFundReminderModal
   };
 
   Object.keys(modalCloseMap).forEach(id => {
@@ -5802,7 +7556,10 @@ function initApp() {
       return;
     }
     if (e.key === 'Escape') {
-      Object.values(modalCloseMap).forEach(fn => fn());
+      Object.entries(modalCloseMap).forEach(([id, fn]) => {
+        if (id === 'changePasswordModal' && forcedPasswordChangeActive) return;
+        fn();
+      });
       closeUserMenuPopover();
       closeToolsMenuPopover();
     }

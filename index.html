@@ -76,6 +76,11 @@
               <span data-ui-label="tabMembers" class="truncate">Quản lý TV</span>
             </button>
 
+            <button onclick="switchTab('fund')" id="tab-btn-fund" class="tab-btn hidden w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-semibold text-slate-600 hover:bg-slate-100/80 transition cursor-pointer">
+              <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z"/></svg>
+              <span data-ui-label="tabFund" class="truncate">Quỹ Media</span>
+            </button>
+
             <button onclick="switchTab('settings')" id="tab-btn-settings" class="tab-btn hidden w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-semibold text-slate-600 hover:bg-slate-100/80 transition cursor-pointer">
               <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/><path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
               <span data-ui-label="tabSettings" class="truncate">Cài đặt hệ thống</span>
@@ -355,7 +360,19 @@
 
         <!-- ==================== TAB 2: NHẬT KÝ ==================== -->
         <section id="tab-logs" class="tab-panel hidden space-y-4 animate-fade-in">
-          <div class="bg-white rounded-2xl p-3.5 sm:p-4 border border-slate-200/80 shadow-xs">
+          <div class="pill-tabs-bar pill-tabs-always-label glass-panel rounded-2xl p-1.5 border border-slate-200/80 shadow-xs">
+            <button type="button" onclick="switchLogsSubtab('points')" id="logs-subbtn-points" class="logs-subtab-btn pill-tab-btn subtab-active-theme cursor-pointer">
+              <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+              <span class="pill-tab-label">Nhật ký điểm</span>
+            </button>
+            <button type="button" onclick="switchLogsSubtab('fund')" id="logs-subbtn-fund" class="logs-subtab-btn pill-tab-btn cursor-pointer">
+              <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z"/></svg>
+              <span class="pill-tab-label">Nhật ký quỹ</span>
+            </button>
+          </div>
+
+          <div id="logs-panel-points" class="logs-subpanel space-y-4">
+<div class="bg-white rounded-2xl p-3.5 sm:p-4 border border-slate-200/80 shadow-xs">
             <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-2.5">
               <div class="lg:col-span-4 relative">
                 <svg class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
@@ -410,6 +427,56 @@
 
             <div id="logsMobileList" class="md:hidden divide-y divide-slate-100"></div>
             <div id="logsPaginationBar" class="hidden px-4 sm:px-5 py-3 border-t border-slate-100 flex items-center justify-between gap-2 text-xs text-slate-600 bg-slate-50/50"></div>
+          </div>
+          </div>
+
+          <div id="logs-panel-fund" class="logs-subpanel hidden space-y-4 animate-fade-in">
+            <div class="bg-white rounded-2xl p-3.5 sm:p-4 border border-slate-200/80 shadow-xs">
+              <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-2.5">
+                <div class="lg:col-span-5 relative">
+                  <svg class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
+                  <input id="publicFundLogSearch" type="text" aria-label="Tìm kiếm nhật ký quỹ" oninput="resetPublicFundLogPaginationAndRender()" placeholder="Tìm nội dung, hạng mục..." class="w-full pl-10 pr-4 py-2 text-sm rounded-xl border border-slate-200 bg-slate-50/70 focus:bg-white focus-theme outline-none" />
+                </div>
+                <div class="lg:col-span-4">
+                  <select id="publicFundLogType" aria-label="Lọc loại Thu Chi" onchange="resetPublicFundLogPaginationAndRender()" class="w-full px-3 py-2 text-sm rounded-xl border border-slate-200 bg-slate-50/70 focus:bg-white focus-theme outline-none">
+                    <option value="ALL">Tất cả khoản Thu / Chi</option>
+                    <option value="in">Chỉ khoản Thu (+)</option>
+                    <option value="out">Chỉ khoản Chi (−)</option>
+                  </select>
+                </div>
+                <div class="lg:col-span-3 flex gap-1.5">
+                  <input id="publicFundLogMonth" type="month" aria-label="Lọc nhật ký quỹ theo tháng" onchange="resetPublicFundLogPaginationAndRender()" title="Lọc theo tháng" class="w-full px-3 py-2 text-sm rounded-xl border border-slate-200 bg-slate-50/70 focus:bg-white focus-theme outline-none" />
+                  <button type="button" id="btnResetPublicFundLog" onclick="resetPublicFundLogFilters()" title="Xóa bộ lọc" class="hidden px-2.5 py-2 rounded-xl bg-rose-50 text-rose-700 text-xs font-bold shrink-0 cursor-pointer">✕</button>
+                </div>
+              </div>
+            </div>
+
+            <div class="bg-white rounded-2xl border border-slate-200/80 shadow-xs overflow-hidden">
+              <div class="px-4 sm:px-5 py-3.5 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h2 class="text-sm sm:text-base font-bold text-slate-900">Nhật ký Thu – Chi Quỹ Media</h2>
+                  <p class="text-xs text-slate-500 mt-0.5">Công khai các khoản thu và chi của CLB (chỉ hiển thị số tiền từng lượt thu/chi, không hiển thị số dư quỹ).</p>
+                </div>
+                <span id="publicFundLogCountInfo" class="text-xs font-semibold text-slate-500 bg-slate-100 px-3 py-1 rounded-full">0 khoản</span>
+              </div>
+
+              <div class="hidden md:block overflow-x-auto">
+                <table class="w-full text-left border-collapse min-w-[760px]">
+                  <thead>
+                    <tr class="bg-slate-50/80 border-b border-slate-200/80 text-xs font-bold uppercase tracking-wider text-slate-500">
+                      <th class="py-3 px-4">Ngày</th>
+                      <th class="py-3 px-4">Loại &amp; Hạng mục</th>
+                      <th class="py-3 px-4">Nội dung / Ghi chú</th>
+                      <th class="py-3 px-4 text-right">Số tiền</th>
+                    </tr>
+                  </thead>
+                  <tbody id="publicFundLogTableBody" class="divide-y divide-slate-100 text-sm"></tbody>
+                </table>
+              </div>
+
+              <div id="publicFundLogMobileList" class="md:hidden divide-y divide-slate-100"></div>
+              <div id="publicFundLogPaginationBar" class="hidden px-4 sm:px-5 py-3 border-t border-slate-100 flex items-center justify-between gap-2 text-xs text-slate-600 bg-slate-50/50"></div>
+            </div>
           </div>
         </section>
 
@@ -781,6 +848,270 @@
           <div id="att-panel-history" class="hidden bg-white rounded-2xl p-4 sm:p-6 border border-slate-200/80 shadow-xs space-y-4">
             <h3 data-ui-label="secAttendanceHistoryTitle" class="text-base font-bold text-slate-900">Lịch sử các buổi đã điểm danh</h3>
             <div id="attendanceHistoryList" class="space-y-3"></div>
+          </div>
+        </section>
+
+        <!-- ==================== TAB 8: QUỸ CLB (THỦ QUỸ / ADMIN / CTV BCN) ==================== -->
+        <section id="tab-fund" class="tab-panel hidden space-y-5 animate-fade-in">
+          <!-- Thanh KPI Quỹ -->
+          <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+            <div class="bg-white rounded-2xl p-3.5 sm:p-4 border border-slate-200/80 shadow-xs">
+              <div class="flex items-center justify-between gap-2">
+                <span class="text-xs font-bold text-slate-500 truncate">Tồn quỹ hiện tại</span>
+                <span class="w-8 h-8 rounded-xl bg-theme-soft text-theme flex items-center justify-center shrink-0">
+                  <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z"/></svg>
+                </span>
+              </div>
+              <div id="fundKpiBalance" class="mt-2 text-xl sm:text-2xl font-extrabold text-theme leading-tight">0đ</div>
+              <div id="fundKpiTxCount" class="mt-1 text-xs text-slate-500">0 giao dịch</div>
+            </div>
+
+            <div class="bg-white rounded-2xl p-3.5 sm:p-4 border border-slate-200/80 shadow-xs">
+              <div class="flex items-center justify-between gap-2">
+                <span class="text-xs font-bold text-slate-500 truncate">Tổng thu</span>
+                <span class="w-8 h-8 rounded-xl bg-emerald-50 text-emerald-700 flex items-center justify-center shrink-0 text-sm font-extrabold">+</span>
+              </div>
+              <div id="fundKpiTotalIn" class="mt-2 text-xl sm:text-2xl font-extrabold text-emerald-600 leading-tight">0đ</div>
+              <div id="fundKpiInCount" class="mt-1 text-xs text-slate-500">0 khoản thu</div>
+            </div>
+
+            <div class="bg-white rounded-2xl p-3.5 sm:p-4 border border-slate-200/80 shadow-xs">
+              <div class="flex items-center justify-between gap-2">
+                <span class="text-xs font-bold text-slate-500 truncate">Tổng chi</span>
+                <span class="w-8 h-8 rounded-xl bg-rose-50 text-rose-600 flex items-center justify-center shrink-0 text-sm font-extrabold">−</span>
+              </div>
+              <div id="fundKpiTotalOut" class="mt-2 text-xl sm:text-2xl font-extrabold text-rose-600 leading-tight">0đ</div>
+              <div id="fundKpiOutCount" class="mt-1 text-xs text-slate-500">0 khoản chi</div>
+            </div>
+
+            <div class="bg-white rounded-2xl p-3.5 sm:p-4 border border-slate-200/80 shadow-xs">
+              <div class="flex items-center justify-between gap-2">
+                <span id="fundKpiDuesLabel" class="text-xs font-bold text-slate-500 truncate">Quỹ tháng</span>
+                <span class="w-8 h-8 rounded-xl bg-sky-50 text-sky-700 flex items-center justify-center shrink-0">
+                  <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
+                </span>
+              </div>
+              <div id="fundKpiDuesRatio" class="mt-2 text-xl sm:text-2xl font-extrabold text-sky-700 leading-tight">0 / 0 TV</div>
+              <div id="fundKpiDuesRemain" class="mt-1 text-xs text-slate-500">Còn thiếu 0đ</div>
+            </div>
+          </div>
+
+          <!-- Header hành động nhanh (Thu / Chi) + Sub-tabs -->
+          <div class="bg-white rounded-2xl p-3 border border-slate-200/80 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div class="pill-tabs-bar pill-tabs-always-label flex-1">
+              <button type="button" onclick="switchFundSubtab('dues')" id="fund-subbtn-dues" class="fund-subtab-btn pill-tab-btn cursor-pointer">
+                <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 12l2 2 4-4"/></svg>
+                <span class="pill-tab-label">Thu tháng</span>
+              </button>
+              <button type="button" onclick="switchFundSubtab('ledger')" id="fund-subbtn-ledger" class="fund-subtab-btn pill-tab-btn cursor-pointer">
+                <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 10h16M4 14h16M4 18h16"/></svg>
+                <span class="pill-tab-label">Sổ Thu/Chi</span>
+              </button>
+              <button type="button" onclick="switchFundSubtab('config')" id="fund-subbtn-config" class="fund-subtab-btn pill-tab-btn cursor-pointer">
+                <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                <span class="pill-tab-label">Cài đặt STK</span>
+              </button>
+            </div>
+
+            <div id="fundQuickActions" class="hidden flex items-center gap-2 shrink-0">
+              <button type="button" onclick="openFundTxModal('in')" class="flex-1 sm:flex-none px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-xs cursor-pointer whitespace-nowrap">+ Ghi Thu</button>
+              <button type="button" onclick="openFundTxModal('out')" class="flex-1 sm:flex-none px-3.5 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold shadow-xs cursor-pointer whitespace-nowrap">− Ghi Chi</button>
+            </div>
+          </div>
+
+          <!-- Ghi chú chế độ chỉ xem cho CTV BCN không có quyền manageFund -->
+          <div id="fundReadonlyNotice" class="hidden px-4 py-2.5 rounded-2xl bg-sky-50 border border-sky-200 text-xs font-semibold text-sky-800">
+            Bạn đang xem sổ quỹ ở chế độ <strong>chỉ xem</strong> (CTV / BCN). Chỉ Admin hoặc thành viên được phân quyền <strong>Thủ quỹ</strong> mới có thể ghi Thu/Chi và cập nhật trạng thái đóng quỹ.
+          </div>
+
+          <!-- SUB-TAB 1: THU QUỸ HÀNG THÁNG -->
+          <div id="fund-panel-dues" class="fund-subpanel space-y-4 animate-fade-in">
+            <!-- Thẻ thông tin đóng quỹ & STK cố định -->
+            <div id="fundBankInfoCard" class="fund-bank-card rounded-2xl p-4 sm:p-5 border shadow-xs"></div>
+
+            <!-- Bộ lọc & đánh dấu hàng loạt -->
+            <div class="bg-white rounded-2xl p-3.5 sm:p-4 border border-slate-200/80 shadow-xs space-y-3">
+              <div class="grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-center">
+                <div class="sm:col-span-3">
+                  <label for="fundDuesMonth" class="fund-sm-hidden block text-xs font-bold text-slate-600 mb-1">Chọn tháng thu quỹ</label>
+                  <input id="fundDuesMonth" type="month" aria-label="Tháng thu quỹ" onchange="renderFundDues()" class="w-full px-3 py-2 text-sm font-bold rounded-xl border border-slate-200 bg-slate-50/70 focus:bg-white focus-theme outline-none" />
+                </div>
+                <div class="sm:col-span-5 relative">
+                  <svg class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
+                  <input id="fundDuesSearch" type="text" aria-label="Tìm thành viên đóng quỹ" oninput="renderFundDues()" placeholder="Tìm tên, MSSV..." class="w-full pl-10 pr-4 py-2 text-sm rounded-xl border border-slate-200 bg-slate-50/70 focus:bg-white focus-theme outline-none" />
+                </div>
+                <div class="sm:col-span-4">
+                  <div class="pill-filter-bar">
+                    <button type="button" onclick="setFundDuesFilter('ALL')" id="fund-dfill-ALL" class="fund-dues-pill pill-filter-btn cursor-pointer">Tất cả</button>
+                    <button type="button" onclick="setFundDuesFilter('UNPAID')" id="fund-dfill-UNPAID" class="fund-dues-pill pill-filter-btn text-rose-700 cursor-pointer">Chưa</button>
+                    <button type="button" onclick="setFundDuesFilter('PAID')" id="fund-dfill-PAID" class="fund-dues-pill pill-filter-btn text-emerald-700 cursor-pointer">Đã đóng</button>
+                    <button type="button" onclick="setFundDuesFilter('EXEMPT')" id="fund-dfill-EXEMPT" class="fund-dues-pill pill-filter-btn text-slate-600 cursor-pointer">Miễn</button>
+                  </div>
+                </div>
+              </div>
+
+              <div id="fundDuesBatchBar" class="hidden pt-2 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2 text-xs">
+                <div class="flex items-center gap-2 flex-wrap">
+                  <button type="button" onclick="selectAllUnpaidFundMembers()" class="font-bold text-theme hover:underline cursor-pointer">Chọn hết chưa đóng</button>
+                  <span class="text-slate-300">|</span>
+                  <button type="button" onclick="clearFundBatchSelection()" class="font-bold text-slate-500 hover:text-rose-600 cursor-pointer">Bỏ chọn</button>
+                  <span id="fundBatchSelectedBadge" class="px-2 py-0.5 rounded-full bg-theme-soft text-theme font-bold">Đã chọn: 0 TV</span>
+                </div>
+                <button type="button" id="btnFundMarkBatchPaid" onclick="markSelectedFundMembersPaid()" disabled class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed">✓ Đánh dấu đã đóng hàng loạt</button>
+              </div>
+            </div>
+
+            <!-- Danh sách đóng quỹ tháng -->
+            <div class="bg-white rounded-2xl border border-slate-200/80 shadow-xs overflow-hidden">
+              <div class="px-4 sm:px-5 py-3 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h3 id="fundDuesTitle" class="text-sm sm:text-base font-bold text-slate-900">Danh sách đóng quỹ tháng</h3>
+                  <p id="fundDuesSubtitle" class="text-xs text-slate-500 mt-0.5">Mức đóng cố định 20.000đ/tháng • Hạn đóng ngày 10 hàng tháng.</p>
+                </div>
+                <span id="fundDuesCountInfo" class="text-xs font-semibold text-slate-500 bg-slate-100 px-3 py-1 rounded-full">0 TV</span>
+              </div>
+              <div id="fundDuesList" class="divide-y divide-slate-100"></div>
+            </div>
+
+            <!-- Tổng hợp công nợ nhiều tháng -->
+            <details class="bg-white rounded-2xl border border-slate-200/80 shadow-xs group">
+              <summary class="px-4 sm:px-5 py-3.5 flex items-center justify-between cursor-pointer list-none select-none gap-2">
+                <div>
+                  <h3 class="text-sm font-bold text-slate-900">Tổng hợp công nợ các tháng còn thiếu</h3>
+                  <p id="fundDebtRangeLabel" class="text-xs text-slate-500 mt-0.5">Tính từ tháng bắt đầu thu quỹ đến tháng đang xem.</p>
+                </div>
+                <span id="fundDebtCountBadge" class="px-2.5 py-1 rounded-full bg-amber-50 text-amber-800 border border-amber-200 text-xs font-bold shrink-0">0 TV nợ</span>
+              </summary>
+              <div id="fundDebtList" class="px-4 sm:px-5 pb-4 pt-2 border-t border-slate-100 space-y-2"></div>
+            </details>
+          </div>
+
+          <!-- SUB-TAB 2: SỔ THU / CHI DÒNG TIỀN -->
+          <div id="fund-panel-ledger" class="fund-subpanel hidden space-y-4 animate-fade-in">
+            <div class="bg-white rounded-2xl p-3.5 sm:p-4 border border-slate-200/80 shadow-xs space-y-3">
+              <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-2.5">
+                <div class="lg:col-span-4 relative">
+                  <svg class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
+                  <input id="fundLedgerSearch" type="text" aria-label="Tìm kiếm sổ quỹ" oninput="resetFundLedgerPaginationAndRender()" placeholder="Tìm nội dung, thành viên, người ghi..." class="w-full pl-10 pr-4 py-2 text-sm rounded-xl border border-slate-200 bg-slate-50/70 focus:bg-white focus-theme outline-none" />
+                </div>
+                <div class="lg:col-span-2">
+                  <select id="fundLedgerType" aria-label="Lọc loại Thu Chi" onchange="resetFundLedgerPaginationAndRender()" class="w-full px-3 py-2 text-sm rounded-xl border border-slate-200 bg-slate-50/70 focus:bg-white focus-theme outline-none">
+                    <option value="ALL">Tất cả Thu/Chi</option>
+                    <option value="in">Chỉ khoản Thu (+)</option>
+                    <option value="out">Chỉ khoản Chi (−)</option>
+                  </select>
+                </div>
+                <div class="lg:col-span-3">
+                  <select id="fundLedgerCategory" aria-label="Lọc hạng mục quỹ" onchange="resetFundLedgerPaginationAndRender()" class="w-full px-3 py-2 text-sm rounded-xl border border-slate-200 bg-slate-50/70 focus:bg-white focus-theme outline-none">
+                    <option value="ALL">Tất cả hạng mục</option>
+                  </select>
+                </div>
+                <div class="lg:col-span-3 flex gap-1.5">
+                  <input id="fundLedgerMonth" type="month" aria-label="Lọc sổ quỹ theo tháng" onchange="resetFundLedgerPaginationAndRender()" class="flex-1 px-3 py-2 text-sm rounded-xl border border-slate-200 bg-slate-50/70 focus:bg-white focus-theme outline-none" />
+                  <button type="button" id="btnResetFundLedger" onclick="resetFundLedgerFilters()" title="Xóa bộ lọc" class="hidden px-2.5 py-2 rounded-xl bg-rose-50 text-rose-700 text-xs font-bold shrink-0 cursor-pointer">✕</button>
+                  <button type="button" onclick="exportFundCSV()" title="Xuất sổ quỹ ra file CSV" class="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold shrink-0 cursor-pointer whitespace-nowrap">⬇ CSV</button>
+                </div>
+              </div>
+            </div>
+
+            <div class="bg-white rounded-2xl border border-slate-200/80 shadow-xs overflow-hidden">
+              <div class="px-4 sm:px-5 py-3.5 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h3 class="text-sm sm:text-base font-bold text-slate-900">Sổ dòng tiền Thu – Chi CLB</h3>
+                  <p class="text-xs text-slate-500 mt-0.5">Mọi khoản thu, chi, hóa đơn Google Drive và tồn lũy kế được cập nhật theo thời gian thực.</p>
+                </div>
+                <span id="fundLedgerCountInfo" class="text-xs font-semibold text-slate-500 bg-slate-100 px-3 py-1 rounded-full">0 giao dịch</span>
+              </div>
+
+              <div class="hidden md:block overflow-x-auto">
+                <table class="w-full text-left border-collapse min-w-[760px]">
+                  <thead>
+                    <tr class="bg-slate-50/80 border-b border-slate-200/80 text-xs font-bold uppercase tracking-wider text-slate-500">
+                      <th class="py-3 px-4">Ngày</th>
+                      <th class="py-3 px-4">Loại &amp; Hạng mục</th>
+                      <th class="py-3 px-4">Nội dung / Minh chứng</th>
+                      <th class="py-3 px-3 text-right">Số tiền</th>
+                      <th class="py-3 px-3 text-right">Tồn lũy kế</th>
+                      <th class="py-3 px-4">Người ghi</th>
+                      <th id="fundActionColHeader" class="py-3 px-3 text-center hidden">Thao tác</th>
+                    </tr>
+                  </thead>
+                  <tbody id="fundLedgerTableBody" class="divide-y divide-slate-100 text-sm"></tbody>
+                </table>
+              </div>
+
+              <div id="fundLedgerMobileList" class="md:hidden divide-y divide-slate-100"></div>
+              <div id="fundLedgerPaginationBar" class="hidden px-4 sm:px-5 py-3 border-t border-slate-100 flex items-center justify-between gap-2 text-xs text-slate-600 bg-slate-50/50"></div>
+            </div>
+          </div>
+
+          <!-- SUB-TAB 3: CÀI ĐẶT QUỸ & TÀI KHOẢN NHẬN TIỀN -->
+          <div id="fund-panel-config" class="fund-subpanel hidden space-y-4 animate-fade-in">
+            <div class="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-xs space-y-4">
+              <div>
+                <h3 class="text-base font-extrabold text-slate-900">Cài đặt thu quỹ cố định &amp; Số tài khoản nhận tiền</h3>
+                <p class="text-xs text-slate-500 mt-0.5">Mặc định 20.000đ/tháng, hạn đóng ngày 10 hàng tháng. Chỉ Admin hoặc Thủ quỹ được chỉnh sửa.</p>
+              </div>
+              <form id="fundConfigForm" onsubmit="saveFundConfigForm(event)" class="space-y-4">
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  <div>
+                    <label for="fundCfgAmount" class="block text-xs font-bold text-slate-700 mb-1">Mức thu mỗi tháng (VNĐ) <span class="text-rose-500">*</span></label>
+                    <input id="fundCfgAmount" type="number" min="1000" max="50000000" step="1000" required value="20000" class="w-full px-3.5 py-2.5 text-sm font-bold rounded-xl border border-slate-300 bg-white focus-theme outline-none" />
+                  </div>
+                  <div>
+                    <label for="fundCfgDueDay" class="block text-xs font-bold text-slate-700 mb-1">Ngày thu cố định hàng tháng (1–28) <span class="text-rose-500">*</span></label>
+                    <input id="fundCfgDueDay" type="number" min="1" max="28" step="1" required value="10" class="w-full px-3.5 py-2.5 text-sm font-bold rounded-xl border border-slate-300 bg-white focus-theme outline-none" />
+                  </div>
+                  <div>
+                    <label for="fundCfgStartMonth" class="block text-xs font-bold text-slate-700 mb-1">Tháng bắt đầu tính quỹ <span class="text-rose-500">*</span></label>
+                    <input id="fundCfgStartMonth" type="month" required class="w-full px-3.5 py-2.5 text-sm rounded-xl border border-slate-300 bg-white focus-theme outline-none" />
+                  </div>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2 border-t border-slate-100">
+                  <div>
+                    <label for="fundCfgBankName" class="block text-xs font-bold text-slate-700 mb-1">Tên ngân hàng / Ví</label>
+                    <input id="fundCfgBankName" type="text" list="vnBankList" placeholder="VD: Vietcombank, MB Bank..." class="w-full px-3.5 py-2.5 text-sm rounded-xl border border-slate-300 bg-white focus-theme outline-none" />
+                    <datalist id="vnBankList">
+                      <option value="Vietcombank"></option>
+                      <option value="BIDV"></option>
+                      <option value="VietinBank"></option>
+                      <option value="Agribank"></option>
+                      <option value="MB Bank"></option>
+                      <option value="Techcombank"></option>
+                      <option value="ACB"></option>
+                      <option value="VPBank"></option>
+                      <option value="TPBank"></option>
+                      <option value="Sacombank"></option>
+                      <option value="MoMo"></option>
+                      <option value="ZaloPay"></option>
+                    </datalist>
+                  </div>
+                  <div>
+                    <label for="fundCfgAccountNumber" class="block text-xs font-bold text-slate-700 mb-1">Số tài khoản cố định</label>
+                    <input id="fundCfgAccountNumber" type="text" placeholder="VD: 0123456789" class="w-full px-3.5 py-2.5 text-sm font-mono font-bold rounded-xl border border-slate-300 bg-white focus-theme outline-none" />
+                  </div>
+                  <div>
+                    <label for="fundCfgAccountHolder" class="block text-xs font-bold text-slate-700 mb-1">Tên chủ tài khoản</label>
+                    <input id="fundCfgAccountHolder" type="text" placeholder="VD: NGUYEN VAN A" class="w-full px-3.5 py-2.5 text-sm rounded-xl border border-slate-300 bg-white focus-theme outline-none" />
+                  </div>
+                </div>
+
+                <div>
+                  <label for="fundCfgTransferTemplate" class="block text-xs font-bold text-slate-700 mb-1">Mẫu nội dung chuyển khoản</label>
+                  <input id="fundCfgTransferTemplate" type="text" placeholder="CYD QUY T{THANG} {MSSV}" class="w-full px-3.5 py-2.5 text-sm font-mono rounded-xl border border-slate-300 bg-white focus-theme outline-none" />
+                  <p class="text-xs text-slate-500 mt-1">Hỗ trợ biến tự động: <code>{THANG}</code> (VD: 12/2026) và <code>{MSSV}</code>.</p>
+                </div>
+
+                <div class="p-3.5 rounded-2xl bg-slate-50 border border-slate-200/80 text-xs text-slate-600 leading-relaxed">
+                  <strong>Lưu trữ hóa đơn Google Drive:</strong> Khi tải ảnh hóa đơn lúc ghi Thu/Chi, hệ thống tự nén ảnh và lưu riêng vào thư mục con <code>Hoa_Don_Quy</code> bên trong thư mục Drive đã cấu hình ở mục <em>Cài đặt hệ thống → Dữ liệu</em> (chỉ Admin, CTV BCN và Thủ quỹ xem được trực tiếp trong ứng dụng).
+                </div>
+
+                <div class="flex justify-end">
+                  <button type="submit" id="btnSaveFundConfig" class="px-5 py-2.5 rounded-xl btn-theme text-xs sm:text-sm font-bold shadow-xs cursor-pointer">Lưu cài đặt quỹ</button>
+                </div>
+              </form>
+            </div>
           </div>
         </section>
 
@@ -1157,36 +1488,11 @@
   <!-- ==================== MOBILE BOTTOM NAVIGATION BAR (LIQUID GLASS NAME PILL) ==================== -->
   <nav id="mobileBottomNav" class="lg:hidden fixed bottom-0 inset-x-0 z-30 pointer-events-none safe-pb">
     <div class="mx-auto max-w-md px-3 pb-2">
-      <div class="liquid-glass-nav pointer-events-auto flex items-center justify-between gap-1 p-1.5 rounded-full">
-        <button type="button" onclick="switchTab('ranking')" id="mnav-ranking" class="mnav-btn name-pill-btn cursor-pointer" aria-label="Xếp hạng">
-          <svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/></svg>
-          <span class="name-pill-label">Xếp hạng</span>
-        </button>
-
-        <button type="button" onclick="switchTab('logs')" id="mnav-logs" class="mnav-btn name-pill-btn cursor-pointer" aria-label="Nhật ký">
-          <svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
-          <span class="name-pill-label">Nhật ký</span>
-        </button>
-
-        <button type="button" onclick="switchTab('scoring')" id="mnav-scoring" class="mnav-btn name-pill-btn hidden cursor-pointer" aria-label="Nhập điểm">
-          <svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>
-          <span class="name-pill-label">Nhập điểm</span>
-        </button>
-
-        <button type="button" onclick="switchTab('attendance')" id="mnav-attendance" class="mnav-btn name-pill-btn hidden cursor-pointer" aria-label="Điểm danh">
-          <svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4"/></svg>
-          <span class="name-pill-label">Điểm danh</span>
-        </button>
-
-        <button type="button" onclick="openMobileMoreSheet()" id="mnav-more" class="mnav-btn name-pill-btn cursor-pointer" aria-label="Thêm">
-          <svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16"/></svg>
-          <span class="name-pill-label">Thêm</span>
-        </button>
-      </div>
+      <div id="mobileBottomNavBar" class="liquid-glass-nav pointer-events-auto flex items-center justify-between gap-1 p-1.5 rounded-full"></div>
     </div>
   </nav>
 
-  <!-- ==================== MOBILE "THÊM" BOTTOM SHEET ==================== -->
+  <!-- ==================== MOBILE "MENU" BOTTOM SHEET ==================== -->
   <div id="mobileMoreSheet" data-app-layer class="fixed inset-0 z-[70] hidden items-end bg-slate-900/50 backdrop-blur-sm">
     <div class="bg-white rounded-t-3xl w-full p-5 pb-8 shadow-2xl animate-slide-up space-y-4">
       <div class="flex items-center justify-between">
@@ -1195,24 +1501,7 @@
           <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
         </button>
       </div>
-      <div class="grid grid-cols-2 gap-2.5">
-        <button type="button" onclick="closeMobileMoreSheet(); switchTab('rules')" class="p-3.5 rounded-2xl bg-slate-50 hover:bg-slate-100 border border-slate-200/80 text-left cursor-pointer">
-          <div class="text-sm font-bold text-slate-900">📜 Quy chế</div>
-          <div class="text-xs text-slate-500 mt-0.5">Công thức & bảng điểm</div>
-        </button>
-        <button type="button" id="msheet-members" onclick="closeMobileMoreSheet(); switchTab('members')" class="hidden p-3.5 rounded-2xl bg-slate-50 hover:bg-slate-100 border border-slate-200/80 text-left cursor-pointer">
-          <div class="text-sm font-bold text-slate-900">👥 Quản lý TV</div>
-          <div class="text-xs text-slate-500 mt-0.5">Thêm, sửa, trạng thái</div>
-        </button>
-        <button type="button" id="msheet-settings" onclick="closeMobileMoreSheet(); switchTab('settings')" class="hidden p-3.5 rounded-2xl bg-slate-50 hover:bg-slate-100 border border-slate-200/80 text-left cursor-pointer">
-          <div class="text-sm font-bold text-slate-900">⚙️ Cài đặt</div>
-          <div class="text-xs text-slate-500 mt-0.5">Tài khoản, màu sắc, Cloud</div>
-        </button>
-        <button type="button" onclick="closeMobileMoreSheet(); openPwaInstallModal()" class="p-3.5 rounded-2xl bg-theme-soft border border-theme-soft text-left cursor-pointer">
-          <div class="text-sm font-bold text-theme">📲 Cài App</div>
-          <div class="text-xs text-slate-600 mt-0.5">Lưu ra màn hình chính</div>
-        </button>
-      </div>
+      <div id="mobileMoreSheetGrid" class="grid grid-cols-2 gap-2.5"></div>
     </div>
   </div>
 
@@ -1446,6 +1735,7 @@
             <label class="flex items-center gap-2.5 cursor-pointer"><input type="checkbox" id="perm_deleteLogs" class="w-4 h-4 rounded" /> <span>(6) Xóa dòng nhật ký điểm</span></label>
             <label class="flex items-center gap-2.5 cursor-pointer"><input type="checkbox" id="perm_manageSettings" class="w-4 h-4 rounded" /> <span>(7) Cài đặt giao diện, danh mục & quy chế</span></label>
             <label class="flex items-center gap-2.5 cursor-pointer"><input type="checkbox" id="perm_manageAccounts" class="w-4 h-4 rounded" /> <span>(8) Quản lý tài khoản dưới quyền</span></label>
+            <label class="flex items-center gap-2.5 cursor-pointer"><input type="checkbox" id="perm_manageFund" class="w-4 h-4 rounded" /> <span>(9) Quản lý quỹ CLB / Thủ quỹ (Thu – Chi &amp; cài STK)</span></label>
           </div>
         </div>
         <div class="flex items-center justify-end gap-2 pt-2">
@@ -1533,7 +1823,7 @@
   </div>
 
   <!-- ==================== MODAL: ĐỔI MẬT KHẨU CÁ NHÂN ==================== -->
-  <div id="changePasswordModal" data-app-layer style="z-index: 90;" class="fixed inset-0 hidden items-center justify-center p-4 bg-slate-900/50 backdrop-blur-sm">
+  <div id="changePasswordModal" data-app-layer style="z-index: 92;" class="fixed inset-0 hidden items-center justify-center p-4 bg-slate-900/50 backdrop-blur-sm">
     <div class="bg-white rounded-3xl max-w-sm w-full p-6 shadow-2xl animate-fade-in">
       <div class="flex items-center justify-between mb-4">
         <div>
@@ -1723,8 +2013,133 @@
     </div>
   </div>
 
+  <!-- ==================== MODAL: GHI / SỬA KHOẢN THU - CHI QUỸ CLB ==================== -->
+  <div id="fundTxModal" data-app-layer class="fixed inset-0 z-[75] hidden items-center justify-center p-4 bg-slate-900/55 backdrop-blur-sm">
+    <div class="bg-white rounded-3xl max-w-lg w-full max-h-[90dvh] flex flex-col shadow-2xl overflow-hidden animate-fade-in">
+      <div class="px-5 py-4 border-b border-slate-200 flex items-center justify-between gap-3">
+        <div>
+          <h3 id="fundTxModalTitle" class="text-base font-extrabold text-slate-900">Ghi khoản Thu mới</h3>
+          <p class="text-xs text-slate-500 mt-0.5">Cập nhật trực tiếp vào sổ dòng tiền Quỹ chung CYD Media.</p>
+        </div>
+        <button type="button" onclick="closeFundTxModal()" aria-label="Đóng" class="p-1.5 rounded-xl text-slate-400 hover:text-slate-600 hover:bg-slate-100 cursor-pointer">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+        </button>
+      </div>
+
+      <form id="fundTxForm" onsubmit="submitFundTxForm(event)" class="p-5 overflow-y-auto space-y-4">
+        <input type="hidden" id="fundTxEditId" value="" />
+        <input type="hidden" id="fundTxType" value="in" />
+
+        <div class="grid grid-cols-2 gap-2">
+          <button type="button" id="fundTypeBtnIn" onclick="setFundTxType('in')" class="fund-type-btn py-2.5 px-3 rounded-xl border-2 text-xs sm:text-sm font-bold cursor-pointer">+ Khoản Thu</button>
+          <button type="button" id="fundTypeBtnOut" onclick="setFundTxType('out')" class="fund-type-btn py-2.5 px-3 rounded-xl border text-xs sm:text-sm font-bold cursor-pointer">− Khoản Chi</button>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label for="fundTxCategory" class="block text-xs font-bold text-slate-700 mb-1">Hạng mục <span class="text-rose-500">*</span></label>
+            <select id="fundTxCategory" onchange="handleFundCategoryChange()" required class="w-full px-3.5 py-2.5 text-sm rounded-xl border border-slate-300 bg-white focus-theme outline-none"></select>
+          </div>
+          <div>
+            <label for="fundTxDate" class="block text-xs font-bold text-slate-700 mb-1">Ngày giao dịch <span class="text-rose-500">*</span></label>
+            <input id="fundTxDate" type="date" required class="w-full px-3.5 py-2.5 text-sm rounded-xl border border-slate-300 bg-white focus-theme outline-none" />
+          </div>
+        </div>
+
+        <div>
+          <label for="fundTxAmount" class="block text-xs font-bold text-slate-700 mb-1">Số tiền (VNĐ) <span class="text-rose-500">*</span></label>
+          <input id="fundTxAmount" type="number" min="1" max="500000000" step="1" required placeholder="VD: 20000" class="w-full px-3.5 py-2.5 text-sm font-extrabold rounded-xl border border-slate-300 bg-white focus-theme outline-none" />
+          <div class="flex flex-wrap gap-1.5 mt-2">
+            <button type="button" data-act="fund-quick-amt" data-amt="20000" class="px-2.5 py-1 rounded-lg text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 cursor-pointer">20k</button>
+            <button type="button" data-act="fund-quick-amt" data-amt="50000" class="px-2.5 py-1 rounded-lg text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 cursor-pointer">50k</button>
+            <button type="button" data-act="fund-quick-amt" data-amt="100000" class="px-2.5 py-1 rounded-lg text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 cursor-pointer">100k</button>
+            <button type="button" data-act="fund-quick-amt" data-amt="200000" class="px-2.5 py-1 rounded-lg text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 cursor-pointer">200k</button>
+            <button type="button" data-act="fund-quick-amt" data-amt="500000" class="px-2.5 py-1 rounded-lg text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 cursor-pointer">500k</button>
+          </div>
+        </div>
+
+        <div id="fundTxMemberMonthGrid" class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label for="fundTxMember" class="block text-xs font-bold text-slate-700 mb-1">Thành viên liên quan <span class="font-normal text-slate-400">(tùy chọn)</span></label>
+            <select id="fundTxMember" class="w-full px-3.5 py-2.5 text-sm rounded-xl border border-slate-300 bg-white focus-theme outline-none"></select>
+          </div>
+          <div id="fundTxMonthWrap">
+            <label for="fundTxMonth" class="block text-xs font-bold text-slate-700 mb-1">Tháng quỹ áp dụng</label>
+            <input id="fundTxMonth" type="month" class="w-full px-3.5 py-2.5 text-sm rounded-xl border border-slate-300 bg-white focus-theme outline-none" />
+          </div>
+        </div>
+
+        <div>
+          <label for="fundTxNote" class="block text-xs font-bold text-slate-700 mb-1">Ghi chú / Minh chứng bằng chữ</label>
+          <textarea id="fundTxNote" rows="2" placeholder="VD: Mua nước suối hậu cần sự kiện 20/11, hoặc mô tả chứng từ..." class="w-full px-3.5 py-2.5 text-sm rounded-xl border border-slate-300 bg-white focus-theme outline-none"></textarea>
+        </div>
+
+        <div class="p-3.5 rounded-2xl bg-slate-50 border border-slate-200/80 space-y-2.5">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-xs font-bold text-slate-800">Hóa đơn / Bill minh chứng <span class="font-normal text-slate-500">(tùy chọn — lưu Google Drive)</span></span>
+            <button type="button" id="btnFundRemoveReceipt" onclick="clearFundReceiptDraft(true)" class="hidden text-xs font-bold text-rose-600 hover:underline cursor-pointer">Gỡ hóa đơn</button>
+          </div>
+          <input id="fundTxReceiptFile" type="file" accept="image/png,image/jpeg,image/webp" onchange="handleFundReceiptFileChange(event)" class="block w-full text-xs text-slate-600 file:mr-3 file:py-2 file:px-3 file:rounded-xl file:border-0 file:text-xs file:font-bold file:bg-slate-900 file:text-white hover:file:bg-slate-800 cursor-pointer" />
+          <div id="fundTxReceiptPreviewBox" class="hidden rounded-xl border border-slate-200 bg-white p-2 flex items-center gap-3">
+            <img id="fundTxReceiptPreviewImg" alt="Xem trước hóa đơn" class="fund-receipt-thumb rounded-lg object-cover border border-slate-200 shrink-0" />
+            <div id="fundTxReceiptPreviewInfo" class="text-xs text-slate-600 min-w-0 truncate"></div>
+          </div>
+          <div>
+            <label for="fundTxReceiptUrl" class="block text-xs text-slate-500 mb-1">Hoặc dán link hóa đơn / Drive sẵn có (<code>https://...</code>)</label>
+            <input id="fundTxReceiptUrl" type="url" placeholder="https://drive.google.com/..." class="w-full px-3 py-2 text-xs sm:text-sm rounded-xl border border-slate-300 bg-white focus-theme outline-none" />
+          </div>
+        </div>
+
+        <div class="flex items-center justify-end gap-2 pt-1">
+          <button type="button" onclick="closeFundTxModal()" class="px-4 py-2.5 rounded-xl border border-slate-200 text-xs font-bold text-slate-700 hover:bg-slate-50 cursor-pointer">Hủy</button>
+          <button type="submit" id="btnSubmitFundTx" class="px-5 py-2.5 rounded-xl btn-theme text-xs sm:text-sm font-bold cursor-pointer shadow-xs">Lưu phiếu quỹ</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: XEM ẢNH HÓA ĐƠN GOOGLE DRIVE ==================== -->
+  <div id="fundReceiptModal" data-app-layer class="fixed inset-0 z-[80] hidden items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm">
+    <div class="bg-white rounded-3xl max-w-2xl w-full max-h-[90dvh] flex flex-col shadow-2xl overflow-hidden animate-fade-in">
+      <div class="px-5 py-3.5 border-b border-slate-200 flex items-center justify-between gap-3">
+        <div class="min-w-0">
+          <h3 id="fundReceiptModalTitle" class="text-sm sm:text-base font-extrabold text-slate-900 truncate">Chứng từ / Hóa đơn</h3>
+          <p id="fundReceiptModalSubtitle" class="text-xs text-slate-500 truncate"></p>
+        </div>
+        <button type="button" onclick="closeFundReceiptModal()" aria-label="Đóng" class="p-1.5 rounded-xl text-slate-400 hover:text-slate-600 hover:bg-slate-100 cursor-pointer shrink-0">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+        </button>
+      </div>
+      <div id="fundReceiptModalBody" class="p-4 sm:p-5 overflow-y-auto flex-1 flex flex-col items-center justify-center gap-3 bg-slate-50"></div>
+      <div class="px-5 py-3 border-t border-slate-200 flex items-center justify-between gap-2 bg-white">
+        <a id="fundReceiptDriveLink" href="#" target="_blank" rel="noopener noreferrer" class="hidden px-3.5 py-2 rounded-xl bg-sky-50 hover:bg-sky-100 text-sky-700 border border-sky-200 text-xs font-bold">Mở trên Google Drive ↗</a>
+        <button type="button" onclick="closeFundReceiptModal()" class="fund-ml-auto px-4 py-2 rounded-xl btn-theme text-xs font-bold cursor-pointer">Đóng</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: NHẮC ĐÓNG QUỸ KHI ĐĂNG NHẬP ==================== -->
+  <div id="fundReminderModal" data-app-layer class="fixed inset-0 z-[75] hidden items-center justify-center p-4 bg-slate-900/55 backdrop-blur-sm">
+    <div class="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl animate-fade-in space-y-4">
+      <div class="flex items-start justify-between gap-3">
+        <div>
+          <span class="inline-flex px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-100 text-amber-800 mb-1">Nhắc nhở quỹ CLB</span>
+          <h3 class="text-base font-extrabold text-slate-900">Bạn chưa đóng quỹ tháng này</h3>
+        </div>
+        <button type="button" onclick="closeFundReminderModal()" aria-label="Đóng" class="p-1.5 rounded-xl text-slate-400 hover:text-slate-600 hover:bg-slate-100 cursor-pointer">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+        </button>
+      </div>
+      <div id="fundReminderBody" class="space-y-3"></div>
+      <div class="flex items-center justify-end gap-2 pt-1">
+        <button type="button" id="btnReminderOpenFund" onclick="closeFundReminderModal(); switchTab('fund');" class="hidden px-4 py-2.5 rounded-xl border border-slate-200 hover:bg-slate-50 text-xs font-bold text-slate-700 cursor-pointer">Mở tab Quỹ</button>
+        <button type="button" onclick="closeFundReminderModal()" class="px-5 py-2.5 rounded-xl btn-theme text-xs font-bold cursor-pointer">Đã hiểu</button>
+      </div>
+    </div>
+  </div>
+
   <!-- ==================== TOAST NOTIFICATION ==================== -->
-  <div id="toastContainer" data-app-layer style="z-index: 95;" class="fixed bottom-28 lg:bottom-5 left-4 right-4 sm:left-auto sm:right-5 flex flex-col gap-2 sm:max-w-sm items-stretch pointer-events-none"></div>
+  <div id="toastContainer" data-app-layer style="z-index: 88;" class="fixed bottom-28 lg:bottom-5 left-4 right-4 sm:left-auto sm:right-5 flex flex-col gap-2 sm:max-w-sm items-stretch pointer-events-none"></div>
 
   <!-- ==================== JAVASCRIPT APPLICATION LOGIC ==================== -->
   <script src="./app.js"></script>
