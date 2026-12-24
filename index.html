@@ -2138,6 +2138,22 @@
     </div>
   </div>
 
+  <!-- ==================== MODAL: VIETQR & MỞ APP NGÂN HÀNG (1 CHẠM) ==================== -->
+  <div id="fundBankPayModal" data-app-layer class="fixed inset-0 z-[80] hidden items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm">
+    <div class="bg-white rounded-3xl max-w-md w-full max-h-[90dvh] flex flex-col shadow-2xl overflow-hidden animate-fade-in">
+      <div class="px-5 py-4 theme-gradient text-white flex items-center justify-between gap-3">
+        <div class="min-w-0">
+          <h3 class="text-base font-extrabold truncate">Đóng quỹ nhanh (VietQR)</h3>
+          <p id="fundBankPaySubtitle" class="text-xs text-white/80 truncate">Quét QR hoặc mở App Ngân hàng tự điền sẵn</p>
+        </div>
+        <button type="button" onclick="closeFundBankPayModal()" aria-label="Đóng" class="p-1.5 rounded-xl bg-white/15 hover:bg-white/25 text-white transition cursor-pointer shrink-0">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+        </button>
+      </div>
+      <div id="fundBankPayBody" class="p-5 overflow-y-auto space-y-4"></div>
+    </div>
+  </div>
+
   <!-- ==================== TOAST NOTIFICATION ==================== -->
   <div id="toastContainer" data-app-layer style="z-index: 88;" class="fixed bottom-28 lg:bottom-5 left-4 right-4 sm:left-auto sm:right-5 flex flex-col gap-2 sm:max-w-sm items-stretch pointer-events-none"></div>
 

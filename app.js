@@ -6241,6 +6241,258 @@ function buildDueStatusBadge(monthStr, dueDay, unpaidCount) {
   return `<span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-rose-50 text-rose-700 border border-rose-200">Quá hạn ${Math.abs(diffDays)} ngày (hạn ${escapeHtml(dateLabel)})</span>`;
 }
 
+
+const PREF_BANK_APP_KEY = 'cyd_media_pref_bank_app_v1';
+
+const VIETQR_BANK_DIRECTORY = [
+  { bin: '970436', code: 'vcb',  name: 'Vietcombank', aliases: ['vietcombank', 'vcb', 'ngoai thuong'] },
+  { bin: '970422', code: 'mb',   name: 'MB Bank',     aliases: ['mb', 'mbbank', 'mb bank', 'quan doi'] },
+  { bin: '970407', code: 'tcb',  name: 'Techcombank', aliases: ['techcombank', 'tcb', 'ky thuong'] },
+  { bin: '970418', code: 'bidv', name: 'BIDV',        aliases: ['bidv', 'dau tu'] },
+  { bin: '970415', code: 'icb',  name: 'VietinBank',  aliases: ['vietinbank', 'vietin', 'icb', 'cong thuong'] },
+  { bin: '970405', code: 'vba',  name: 'Agribank',    aliases: ['agribank', 'vba', 'nong nghiep'] },
+  { bin: '970416', code: 'acb',  name: 'ACB',         aliases: ['acb', 'a chau'] },
+  { bin: '970432', code: 'vpb',  name: 'VPBank',      aliases: ['vpbank', 'vpb', 'viet nam thinh vuong'] },
+  { bin: '970423', code: 'tpb',  name: 'TPBank',      aliases: ['tpbank', 'tpb', 'tien phong'] },
+  { bin: '970403', code: 'stb',  name: 'Sacombank',   aliases: ['sacombank', 'stb', 'sai gon thuong tin'] },
+  { bin: '970441', code: 'vib',  name: 'VIB',         aliases: ['vib', 'quoc te'] },
+  { bin: '970437', code: 'hdb',  name: 'HDBank',      aliases: ['hdbank', 'hdb'] },
+  { bin: '970448', code: 'ocb',  name: 'OCB',         aliases: ['ocb', 'phuong dong'] },
+  { bin: '970443', code: 'shb',  name: 'SHB',         aliases: ['shb', 'sai gon ha noi'] },
+  { bin: '970426', code: 'msb',  name: 'MSB',         aliases: ['msb', 'hang hai'] },
+  { bin: '970431', code: 'eib',  name: 'Eximbank',    aliases: ['eximbank', 'eib'] },
+  { bin: '970440', code: 'seab', name: 'SeABank',     aliases: ['seabank', 'seab'] },
+  { bin: '970449', code: 'lpb',  name: 'LPBank',      aliases: ['lpbank', 'lpb', 'lien viet'] },
+  { bin: '963388', code: 'timo', name: 'Timo',        aliases: ['timo'] },
+  { bin: '546034', code: 'cake', name: 'Cake',        aliases: ['cake'] }
+];
+
+const POPULAR_BANK_APPS = [
+  { app: 'vcb',  label: 'Vietcombank' },
+  { app: 'mb',   label: 'MB Bank' },
+  { app: 'tcb',  label: 'Techcombank' },
+  { app: 'bidv', label: 'BIDV' },
+  { app: 'icb',  label: 'VietinBank' },
+  { app: 'vba',  label: 'Agribank' },
+  { app: 'acb',  label: 'ACB' },
+  { app: 'vpb',  label: 'VPBank' },
+  { app: 'tpb',  label: 'TPBank' },
+  { app: 'stb',  label: 'Sacombank' },
+  { app: 'vib',  label: 'VIB' },
+  { app: 'momo', label: 'MoMo' }
+];
+
+let fundBankPayState = null;
+
+function resolveVietQrBank(bankName) {
+  const raw = String(bankName || '').trim().toLowerCase();
+  if (!raw) return null;
+  const clean = raw.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd');
+  return VIETQR_BANK_DIRECTORY.find(b =>
+    b.bin === raw || b.code === clean || b.aliases.some(al => clean.includes(al))
+  ) || null;
+}
+
+function getPreferredBankApp() {
+  try { return localStorage.getItem(PREF_BANK_APP_KEY) || ''; } catch (e) { return ''; }
+}
+
+function setPreferredBankApp(appId) {
+  try { localStorage.setItem(PREF_BANK_APP_KEY, String(appId || '')); } catch (e) {}
+}
+
+function buildVietQrImageUrl(info) {
+  const bank = resolveVietQrBank(info.bankName);
+  const stk = String(info.accountNumber || '').replace(/\s+/g, '');
+  if (!bank || !stk) return '';
+  const params = new URLSearchParams();
+  if (Number(info.amount) > 0) params.set('amount', String(Math.round(Number(info.amount))));
+  if (info.addInfo) params.set('addInfo', String(info.addInfo).trim());
+  if (info.accountHolder) params.set('accountName', String(info.accountHolder).trim());
+  return `https://img.vietqr.io/image/${bank.bin}-${encodeURIComponent(stk)}-compact2.png?${params.toString()}`;
+}
+
+function buildVietQrDeepLink(appId, info) {
+  const bank = resolveVietQrBank(info.bankName);
+  const stk = String(info.accountNumber || '').replace(/\s+/g, '');
+  if (!bank || !stk || !appId) return '';
+  const params = new URLSearchParams();
+  params.set('app', String(appId));
+  params.set('ba', `${stk}@${bank.bin}`);
+  if (Number(info.amount) > 0) params.set('am', String(Math.round(Number(info.amount))));
+  if (info.addInfo) params.set('tn', String(info.addInfo).trim());
+  if (info.accountHolder) params.set('bn', String(info.accountHolder).trim());
+  return `https://dl.vietqr.io/pay?${params.toString()}`;
+}
+
+function openFundBankPayModal(opts = {}) {
+  const cfg = getFundConfigSafe();
+  const s = personalFundSummaryState;
+  const linked = findLinkedMemberForUser(appState.currentUser);
+  const monthStr = opts.month || (document.getElementById('fundDuesMonth') && document.getElementById('fundDuesMonth').value) || (s && s.currentMonth) || getLocalMonthString();
+  const bankName = opts.bankName || (s && s.bankName) || cfg.bankName || '';
+  const accountNumber = opts.accountNumber || (s && s.accountNumber) || cfg.accountNumber || '';
+  const accountHolder = opts.accountHolder || (s && s.accountHolder) || cfg.accountHolder || '';
+  const monthlyAmount = Math.round(Number(opts.monthlyAmount || (s && s.monthlyAmount) || cfg.monthlyAmount || 20000));
+  const unpaidCount = Number(opts.unpaidCount !== undefined ? opts.unpaidCount : ((s && s.unpaidCount) || 1));
+  const unpaidTotal = Math.round(Number(opts.unpaidTotal !== undefined ? opts.unpaidTotal : ((s && s.unpaidTotal) || monthlyAmount)));
+  const template = opts.transferTemplate || (s && s.transferTemplate) || cfg.transferTemplate || 'CYD QUY T{THANG} {MSSV}';
+  const mssv = (linked && linked.mssv) || (appState.currentUser && !appState.currentUser.isSuperAdmin ? appState.currentUser.username : 'MSSV');
+
+  if (!accountNumber) {
+    showToast('Chưa cài đặt số tài khoản nhận quỹ CLB.', 'error');
+    return;
+  }
+
+  fundBankPayState = {
+    bankName,
+    accountNumber,
+    accountHolder,
+    monthStr,
+    monthlyAmount,
+    unpaidCount: Math.max(1, unpaidCount),
+    unpaidTotal: Math.max(monthlyAmount, unpaidTotal),
+    template,
+    mssv,
+    payMode: (opts.defaultAll && unpaidCount > 1) ? 'all' : 'single'
+  };
+
+  renderFundBankPayModalBody();
+  const modal = document.getElementById('fundBankPayModal');
+  if (modal) {
+    modal.classList.remove('hidden');
+    modal.classList.add('flex');
+  }
+}
+
+function closeFundBankPayModal() {
+  const modal = document.getElementById('fundBankPayModal');
+  if (!modal) return;
+  modal.classList.add('hidden');
+  modal.classList.remove('flex');
+}
+
+function setFundBankPayMode(mode) {
+  if (!fundBankPayState) return;
+  fundBankPayState.payMode = mode === 'all' ? 'all' : 'single';
+  renderFundBankPayModalBody();
+}
+
+function renderFundBankPayModalBody() {
+  const body = document.getElementById('fundBankPayBody');
+  const sub = document.getElementById('fundBankPaySubtitle');
+  if (!body || !fundBankPayState) return;
+
+  const st = fundBankPayState;
+  const isAll = st.payMode === 'all' && st.unpaidCount > 1;
+  const amount = isAll ? st.unpaidTotal : st.monthlyAmount;
+  const monthToken = isAll ? `${st.unpaidCount} KY` : formatMonthVN(st.monthStr);
+  const addInfo = String(st.template || 'CYD QUY T{THANG} {MSSV}')
+    .replace(/\{THANG\}/gi, monthToken)
+    .replace(/\{MSSV\}/gi, st.mssv);
+
+  if (sub) {
+    sub.textContent = `${st.bankName || 'Ngân hàng'} • ${st.accountNumber} • ${formatVND(amount)}`;
+  }
+
+  const bankInfo = resolveVietQrBank(st.bankName);
+  const qrUrl = buildVietQrImageUrl({
+    bankName: st.bankName,
+    accountNumber: st.accountNumber,
+    accountHolder: st.accountHolder,
+    amount,
+    addInfo
+  });
+
+  const prefApp = getPreferredBankApp();
+  const sortedApps = POPULAR_BANK_APPS.slice().sort((a, b) => {
+    if (a.app === prefApp) return -1;
+    if (b.app === prefApp) return 1;
+    if (bankInfo && a.app === bankInfo.code) return -1;
+    if (bankInfo && b.app === bankInfo.code) return 1;
+    return 0;
+  });
+
+  const modeSwitchHtml = st.unpaidCount > 1 ? `
+    <div class="grid grid-cols-2 gap-2">
+      <button type="button" data-act="fund-pay-mode" data-val="single" class="py-2 px-3 rounded-xl text-xs font-bold border cursor-pointer ${!isAll ? 'pill-active-theme' : 'bg-white text-slate-700 border-slate-200'}">1 tháng (${formatVND(st.monthlyAmount)})</button>
+      <button type="button" data-act="fund-pay-mode" data-val="all" class="py-2 px-3 rounded-xl text-xs font-bold border cursor-pointer ${isAll ? 'pill-active-theme' : 'bg-white text-slate-700 border-slate-200'}">Cả ${st.unpaidCount} kỳ (${formatVND(st.unpaidTotal)})</button>
+    </div>
+  ` : '';
+
+  const qrBlockHtml = qrUrl ? `
+    <div class="space-y-2 text-center">
+      <div class="vietqr-img-box shadow-sm">
+        <img src="${escapeAttr(qrUrl)}" alt="Mã VietQR đóng quỹ" />
+      </div>
+      <div class="flex items-center justify-center gap-2 flex-wrap">
+        <a href="${escapeAttr(qrUrl)}" target="_blank" rel="noopener noreferrer" download="VietQR_CYD_Media.png" class="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold">⬇ Mở / Lưu ảnh QR</a>
+      </div>
+    </div>
+  ` : `
+    <div class="p-3.5 rounded-2xl bg-amber-50 border border-amber-200 text-xs text-amber-800">
+      Ngân hàng/ví <strong>${escapeHtml(st.bankName || 'chưa rõ')}</strong> chưa hỗ trợ VietQR tự động. Vui lòng dùng nút Copy STK và Nội dung bên dưới.
+    </div>
+  `;
+
+  const appsGridHtml = bankInfo ? `
+    <div class="space-y-2">
+      <div class="flex items-center justify-between gap-2">
+        <span class="text-xs font-extrabold text-slate-800">Mở nhanh App Ngân hàng (1 chạm)</span>
+        <span class="text-xs text-slate-400">Tự điền STK &amp; nội dung</span>
+      </div>
+      <div class="grid grid-cols-3 gap-2">
+        ${sortedApps.map(item => {
+          const dl = buildVietQrDeepLink(item.app, {
+            bankName: st.bankName,
+            accountNumber: st.accountNumber,
+            accountHolder: st.accountHolder,
+            amount,
+            addInfo
+          });
+          const isPref = item.app === prefApp;
+          return `<a href="${escapeAttr(dl)}" target="_blank" rel="noopener noreferrer" data-act="fund-pick-bank-app" data-val="${escapeAttr(item.app)}" class="bank-app-chip ${isPref ? 'bank-app-chip-pref' : ''}">${isPref ? '★ ' : ''}${escapeHtml(item.label)}</a>`;
+        }).join('')}
+      </div>
+      <p class="text-xs text-slate-400 text-center">Trên máy tính, dùng điện thoại quét mã QR phía trên.</p>
+    </div>
+  ` : '';
+
+  body.innerHTML = `
+    ${modeSwitchHtml}
+    ${qrBlockHtml}
+    <div class="p-3.5 rounded-2xl bg-slate-50 border border-slate-200/80 space-y-1.5 text-xs">
+      <div class="flex items-center justify-between gap-2">
+        <span class="text-slate-500">Ngân hàng</span>
+        <strong class="text-slate-900">${escapeHtml(st.bankName || '—')}</strong>
+      </div>
+      <div class="flex items-center justify-between gap-2">
+        <span class="text-slate-500">Số tài khoản</span>
+        <strong class="font-mono text-slate-900">${escapeHtml(st.accountNumber)}</strong>
+      </div>
+      ${st.accountHolder ? `
+        <div class="flex items-center justify-between gap-2">
+          <span class="text-slate-500">Chủ tài khoản</span>
+          <strong class="text-slate-900">${escapeHtml(st.accountHolder)}</strong>
+        </div>
+      ` : ''}
+      <div class="flex items-center justify-between gap-2">
+        <span class="text-slate-500">Số tiền</span>
+        <strong class="text-emerald-700">${formatVND(amount)}</strong>
+      </div>
+      <div class="flex items-center justify-between gap-2">
+        <span class="text-slate-500 shrink-0">Nội dung CK</span>
+        <strong class="font-mono text-slate-900 text-right truncate">${escapeHtml(addInfo)}</strong>
+      </div>
+      <div class="flex items-center gap-2 pt-2">
+        <button type="button" data-act="fund-copy-stk" data-val="${escapeAttr(st.accountNumber)}" class="flex-1 py-2 rounded-xl btn-theme text-xs font-bold cursor-pointer">📋 Copy STK</button>
+        <button type="button" data-act="fund-copy-note" data-val="${escapeAttr(addInfo)}" class="flex-1 py-2 rounded-xl bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 text-xs font-bold cursor-pointer">Copy nội dung</button>
+      </div>
+    </div>
+    ${appsGridHtml}
+  `;
+}
+
 function renderFundBankCard(monthStr, unpaidCount) {
   const card = document.getElementById('fundBankInfoCard');
   if (!card) return;
@@ -6289,8 +6541,9 @@ function renderFundBankCard(monthStr, unpaidCount) {
         <div class="text-xs text-slate-500">Nội dung CK gợi ý: <span class="font-mono font-semibold text-slate-700">${escapeHtml(transferNote)}</span></div>
       </div>
       <div class="flex items-center gap-2 flex-wrap shrink-0">
-        <button type="button" data-act="fund-copy-stk" data-val="${escapeAttr(cfg.accountNumber)}" class="px-3.5 py-2 rounded-xl btn-theme text-xs font-bold cursor-pointer whitespace-nowrap">📋 Copy STK</button>
-        <button type="button" data-act="fund-copy-note" data-val="${escapeAttr(transferNote)}" class="px-3.5 py-2 rounded-xl bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 text-xs font-bold cursor-pointer whitespace-nowrap">Copy nội dung</button>
+        <button type="button" data-act="fund-open-pay-modal" class="px-3.5 py-2 rounded-xl btn-theme text-xs font-bold cursor-pointer whitespace-nowrap">📱 QR / Mở Ngân hàng</button>
+        <button type="button" data-act="fund-copy-stk" data-val="${escapeAttr(cfg.accountNumber)}" class="px-3 py-2 rounded-xl bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 text-xs font-bold cursor-pointer whitespace-nowrap">📋 Copy STK</button>
+        <button type="button" data-act="fund-copy-note" data-val="${escapeAttr(transferNote)}" class="px-3 py-2 rounded-xl bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 text-xs font-bold cursor-pointer whitespace-nowrap">Copy nội dung</button>
         ${canManage ? `<button type="button" data-act="fund-goto-config" class="px-3 py-2 rounded-xl bg-white hover:bg-slate-100 text-slate-600 border border-slate-200 text-xs font-bold cursor-pointer">Sửa</button>` : ''}
       </div>
     </div>
@@ -7152,6 +7405,9 @@ function buildProfilePrivacyAndFundHtml(u, linkedMem) {
         </span>
       </div>
       <div class="space-y-1.5 max-h-64 overflow-y-auto pr-1">${rowsHtml}</div>
+      ${(summary.unpaidCount > 0 && (summary.accountNumber || getFundConfigSafe().accountNumber)) ? `
+        <button type="button" data-act="fund-open-pay-modal-reminder" class="w-full py-2 rounded-xl btn-theme text-xs font-bold cursor-pointer shadow-xs">📱 Đóng quỹ nhanh (QR / Mở App Ngân hàng)</button>
+      ` : ''}
     </div>
   `;
   return privacyHtml + fundHtml;
@@ -7200,8 +7456,9 @@ function maybeShowFundReminderModal() {
         <div class="font-bold text-slate-800">${escapeHtml(s.bankName || 'Ngân hàng')} • <span class="font-mono font-extrabold text-slate-900">${escapeHtml(s.accountNumber)}</span></div>
         ${s.accountHolder ? `<div class="text-slate-600">Chủ TK: <strong>${escapeHtml(s.accountHolder)}</strong></div>` : ''}
         <div class="text-slate-500">Nội dung CK: <span class="font-mono font-semibold text-slate-700">${escapeHtml(transferNote)}</span></div>
-        <div class="flex items-center gap-2 pt-1">
-          <button type="button" data-act="fund-copy-stk" data-val="${escapeAttr(s.accountNumber)}" class="px-3 py-1.5 rounded-xl btn-theme text-xs font-bold cursor-pointer">📋 Copy STK</button>
+        <div class="flex items-center gap-2 flex-wrap pt-1">
+          <button type="button" data-act="fund-open-pay-modal-reminder" class="px-3 py-1.5 rounded-xl btn-theme text-xs font-bold cursor-pointer">📱 QR / Mở Ngân hàng</button>
+          <button type="button" data-act="fund-copy-stk" data-val="${escapeAttr(s.accountNumber)}" class="px-3 py-1.5 rounded-xl bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 text-xs font-bold cursor-pointer">📋 Copy STK</button>
           <button type="button" data-act="fund-copy-note" data-val="${escapeAttr(transferNote)}" class="px-3 py-1.5 rounded-xl bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 text-xs font-bold cursor-pointer">Copy nội dung</button>
         </div>
       </div>
@@ -7360,6 +7617,23 @@ function setupDelegatedAppEvents() {
       case 'fund-copy-note':
         copyTextToClipboard(el.getAttribute('data-val') || '', 'Đã sao chép nội dung chuyển khoản!');
         break;
+      case 'fund-open-pay-modal':
+        openFundBankPayModal();
+        break;
+      case 'fund-open-pay-modal-reminder':
+        openFundBankPayModal({ defaultAll: false });
+        break;
+      case 'fund-pay-mode':
+        setFundBankPayMode(el.getAttribute('data-val') || 'single');
+        break;
+      case 'fund-pick-bank-app': {
+        const appId = el.getAttribute('data-val') || '';
+        if (appId) {
+          setPreferredBankApp(appId);
+          setTimeout(() => renderFundBankPayModalBody(), 120);
+        }
+        break;
+      }
       case 'fund-goto-config':
         switchFundSubtab('config');
         break;
@@ -7537,7 +7811,8 @@ function initApp() {
     newYearModal: closeNewYearModal,
     fundTxModal: closeFundTxModal,
     fundReceiptModal: closeFundReceiptModal,
-    fundReminderModal: closeFundReminderModal
+    fundReminderModal: closeFundReminderModal,
+    fundBankPayModal: closeFundBankPayModal
   };
 
   Object.keys(modalCloseMap).forEach(id => {
