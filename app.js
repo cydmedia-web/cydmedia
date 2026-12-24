@@ -2456,6 +2456,54 @@ async function handlePurgeMemberSubmit(e) {
   showToast(`Đã xác thực & xóa vĩnh viễn thành viên ${targetMember.name}!`, 'success');
 }
 
+function switchMemberTab(tabId) {
+  ['points', 'fund', 'status'].forEach(k => {
+    toggleEl(`member-panel-${k}`, k === tabId);
+    const btn = document.getElementById(`member-tabbtn-${k}`);
+    if (btn) btn.classList.toggle('subtab-active-theme', k === tabId);
+  });
+}
+
+// Quỹ cá nhân: chỉ Admin/Thủ quỹ hoặc chính chủ được xem
+function buildMemberFundHtml(memberId) {
+  const empty = text => `<p class="text-sm text-slate-400 text-center py-6 bg-slate-50 rounded-2xl">${text}</p>`;
+  const linked = findLinkedMemberForUser(appState.currentUser);
+  const isOwn = Boolean(linked && linked.id === memberId);
+  if (!canViewFund() && !isOwn) return empty('🔒 Chỉ chính chủ, Admin hoặc Thủ quỹ xem được nhật ký quỹ.');
+
+  const row = (title, sub, value, valueClass) => `
+    <div class="p-3 rounded-2xl border border-slate-200/80 bg-white flex items-start justify-between gap-3">
+      <div class="min-w-0">
+        <div class="text-xs font-bold text-slate-800">${escapeHtml(title)}</div>
+        <div class="text-xs text-slate-500 mt-1">${escapeHtml(sub)}</div>
+      </div>
+      <div class="text-sm font-extrabold shrink-0 ${valueClass}">${value}</div>
+    </div>`;
+
+  if (canViewFund()) {
+    const txs = getActiveFundTxs()
+      .filter(t => t.memberId === memberId)
+      .sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')));
+    if (!txs.length) return empty('Chưa có khoản thu/chi nào gắn với thành viên này.');
+    return `<div class="space-y-2">${txs.map(t => row(
+      `${t.category || 'Khác'}${t.month && t.category === 'Quỹ tháng' ? ' • Tháng ' + formatMonthVN(t.month) : ''}`,
+      `Ngày ${formatDateVN(t.date)}${t.note ? ' • ' + t.note : ''}`,
+      `${t.type === 'in' ? '+' : '−'}${formatVND(t.amount)}`,
+      t.type === 'in' ? 'text-emerald-600' : 'text-rose-600'
+    )).join('')}</div>`;
+  }
+
+  const sum = personalFundSummaryState;
+  const history = sum && (!sum.memberId || sum.memberId === memberId) && Array.isArray(sum.history) ? sum.history : [];
+  if (!history.length) return empty('Chưa có dữ liệu quỹ cá nhân.');
+  return `<div class="space-y-2">${history.map(h => row(
+    `Quỹ tháng ${formatMonthVN(h.month)}`,
+    h.status === 'PAID' ? `Đã đóng${h.date ? ' ngày ' + formatDateVN(h.date) : ''}` : h.status === 'EXEMPT' ? 'Miễn đóng' : 'Chưa đóng',
+    formatVND(h.amount),
+    h.status === 'PAID' ? 'text-emerald-600' : h.status === 'EXEMPT' ? 'text-slate-500' : 'text-rose-600'
+  )).join('')}</div>`;
+}
+
 function openMemberDetail(memberId) {
   const { ranked, avgScore } = computeAllMemberScores();
   const m = ranked.find(item => item.id === memberId);
@@ -2529,24 +2577,13 @@ function openMemberDetail(memberId) {
       ${capBarsHtml}
     </div>
 
-    ${statusHist.length > 0 ? `
-      <div>
-        <h4 class="text-sm font-bold text-slate-900 mb-2">Lịch sử Loại / Trạng thái</h4>
-        <div class="space-y-1.5">
-          ${statusHist.map(sh => `
-            <div class="px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200/80 text-xs flex flex-wrap items-center justify-between gap-2">
-              <div>
-                <span class="inline-flex px-2 py-0.5 rounded font-bold border ${MEMBER_TYPE_STYLES[sh.type] || 'bg-slate-100 text-slate-700'}">${escapeHtml(sh.type)}</span>
-                <span class="text-slate-700 ml-2">${escapeHtml(sh.reason)}</span>
-              </div>
-              <span class="text-xs font-semibold text-slate-400">${escapeHtml(formatDateVN(sh.date))}</span>
-            </div>
-          `).join('')}
-        </div>
-      </div>
-    ` : ''}
+    <div class="pill-tabs-bar pill-tabs-always-label">
+      <button type="button" id="member-tabbtn-points" data-act="member-tab" data-val="points" class="pill-tab-btn subtab-active-theme cursor-pointer">Nhật ký điểm</button>
+      <button type="button" id="member-tabbtn-fund" data-act="member-tab" data-val="fund" class="pill-tab-btn cursor-pointer">Nhật ký quỹ</button>
+      <button type="button" id="member-tabbtn-status" data-act="member-tab" data-val="status" class="pill-tab-btn cursor-pointer">Trạng thái</button>
+    </div>
 
-    <div>
+    <div id="member-panel-points">
       <h4 class="text-sm font-bold text-slate-900 mb-3">Lịch sử cộng / trừ điểm (${canViewMemberHistory(m.id) ? sortedLogs.length + ' lượt' : 'Đang ẩn'})</h4>
       ${!canViewMemberHistory(m.id)
         ? '<div class="p-5 rounded-2xl bg-slate-50 border border-slate-200 text-center text-xs text-slate-500">🔒 Thành viên này đã tắt quyền cho người khác xem lịch sử cá nhân. (Admin vẫn xem được để đối soát.)</div>'
@@ -2575,6 +2612,27 @@ function openMemberDetail(memberId) {
               }).join('')}
             </div>`
       }
+    </div>
+
+    <div id="member-panel-fund" class="hidden">${buildMemberFundHtml(m.id)}</div>
+
+    <div id="member-panel-status" class="hidden">
+    ${statusHist.length > 0 ? `
+      <div>
+        <h4 class="text-sm font-bold text-slate-900 mb-2">Lịch sử Loại / Trạng thái</h4>
+        <div class="space-y-1.5">
+          ${statusHist.map(sh => `
+            <div class="px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200/80 text-xs flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <span class="inline-flex px-2 py-0.5 rounded font-bold border ${MEMBER_TYPE_STYLES[sh.type] || 'bg-slate-100 text-slate-700'}">${escapeHtml(sh.type)}</span>
+                <span class="text-slate-700 ml-2">${escapeHtml(sh.reason)}</span>
+              </div>
+              <span class="text-xs font-semibold text-slate-400">${escapeHtml(formatDateVN(sh.date))}</span>
+            </div>
+          `).join('')}
+        </div>
+      </div>
+    ` : '<p class="text-sm text-slate-400 text-center py-6 bg-slate-50 rounded-2xl">Chưa có thay đổi trạng thái.</p>'}
     </div>
   `;
 
@@ -6242,8 +6300,6 @@ function buildDueStatusBadge(monthStr, dueDay, unpaidCount) {
 }
 
 
-const PREF_BANK_APP_KEY = 'cyd_media_pref_bank_app_v1';
-
 const VIETQR_BANK_DIRECTORY = [
   { bin: '970436', code: 'vcb',  name: 'Vietcombank', aliases: ['vietcombank', 'vcb', 'ngoai thuong'] },
   { bin: '970422', code: 'mb',   name: 'MB Bank',     aliases: ['mb', 'mbbank', 'mb bank', 'quan doi'] },
@@ -6267,21 +6323,6 @@ const VIETQR_BANK_DIRECTORY = [
   { bin: '546034', code: 'cake', name: 'Cake',        aliases: ['cake'] }
 ];
 
-// App NGƯỜI CHUYỂN đang dùng. autofill theo api.vietqr.io/v2/{android,ios}-app-deeplinks (kiểm tra 24/12/2026).
-const POPULAR_BANK_APPS = [
-  { app: 'mb',    label: 'MB Bank',     autofill: true },
-  { app: 'icb',   label: 'VietinBank',  autofill: true },
-  { app: 'bidv',  label: 'BIDV',        autofill: true },
-  { app: 'acb',   label: 'ACB',         autofill: true },
-  { app: 'ocb',   label: 'OCB',         autofill: true },
-  { app: 'vcb',   label: 'Vietcombank', autofill: false },
-  { app: 'tcb',   label: 'Techcombank', autofill: false },
-  { app: 'vba',   label: 'Agribank',    autofill: false },
-  { app: 'vpb',   label: 'VPBank',      autofill: false },
-  { app: 'tpb',   label: 'TPBank',      autofill: false },
-  { app: 'vib-2', label: 'VIB',         autofill: false }
-];
-
 let fundBankPayState = null;
 
 function resolveVietQrBank(bankName) {
@@ -6291,14 +6332,6 @@ function resolveVietQrBank(bankName) {
   return VIETQR_BANK_DIRECTORY.find(b =>
     b.bin === raw || b.code === clean || b.aliases.some(al => clean.includes(al))
   ) || null;
-}
-
-function getPreferredBankApp() {
-  try { return localStorage.getItem(PREF_BANK_APP_KEY) || ''; } catch (e) { return ''; }
-}
-
-function setPreferredBankApp(appId) {
-  try { localStorage.setItem(PREF_BANK_APP_KEY, String(appId || '')); } catch (e) {}
 }
 
 function buildVietQrImageUrl(info) {
@@ -6312,21 +6345,6 @@ function buildVietQrImageUrl(info) {
   return `https://img.vietqr.io/image/${bank.bin}-${encodeURIComponent(stk)}-compact2.png?${params.toString()}`;
 }
 
-function buildVietQrDeepLink(appId, info) {
-  const bank = resolveVietQrBank(info.bankName);
-  const stk = String(info.accountNumber || '').replace(/\s+/g, '');
-  if (!bank || !stk || !appId) return '';
-  const params = new URLSearchParams();
-  params.set('app', String(appId));
-  if (Number(info.amount) > 0) params.set('am', String(Math.round(Number(info.amount))));
-  if (info.addInfo) params.set('tn', String(info.addInfo).trim());
-  if (info.accountHolder) params.set('bn', String(info.accountHolder).trim());
-  // ba = STK@MÃ_NGÂN_HÀNG (không phải BIN), giữ nguyên ký tự @
-  let link = `https://dl.vietqr.io/pay?${params.toString()}&ba=${encodeURIComponent(stk)}@${bank.code}`;
-  if (/^https?:$/.test(window.location.protocol)) link += `&url=${window.location.origin}${window.location.pathname}`;
-  return link;
-}
-
 // Bỏ dấu tiếng Việt; KHÔNG cắt chuỗi để không mất MSSV
 function buildFundTransferNote(template, monthToken, mssv) {
   return String(template || 'CYD QUY T{THANG} {MSSV}')
@@ -6337,12 +6355,9 @@ function buildFundTransferNote(template, monthToken, mssv) {
     .replace(/\s+/g, ' ').trim();
 }
 
-function getFundClientEnv() {
+function isIosDevice() {
   const ua = navigator.userAgent || '';
-  const ios = /iPhone|iPad|iPod/i.test(ua) || (/Macintosh/i.test(ua) && navigator.maxTouchPoints > 1);
-  const android = /Android/i.test(ua);
-  const inApp = /Zalo|FBAN|FBAV|FB_IAB|Instagram|Line\/|TikTok|musical_ly|; wv\)/i.test(ua);
-  return { ios, android, mobile: ios || android, inApp };
+  return /iPhone|iPad|iPod/i.test(ua) || (/Macintosh/i.test(ua) && navigator.maxTouchPoints > 1);
 }
 
 // Tạo sẵn file PNG để nút lưu/chia sẻ chạy ngay trong thao tác chạm (yêu cầu của iOS)
@@ -6383,7 +6398,7 @@ function saveFundQrImage(qrUrl) {
     showToast('Nhấn giữ ảnh QR để lưu, hoặc chụp màn hình.', 'info');
     return;
   }
-  if (getFundClientEnv().ios && navigator.canShare && navigator.canShare({ files: [fundQrFile] })) {
+  if (isIosDevice() && navigator.canShare && navigator.canShare({ files: [fundQrFile] })) {
     navigator.share({ files: [fundQrFile] }).catch(() => {});
     return;
   }
@@ -6396,23 +6411,6 @@ function saveFundQrImage(qrUrl) {
   a.remove();
   setTimeout(() => URL.revokeObjectURL(href), 10000);
   showToast('Đã tải ảnh QR. Mở app ngân hàng → Quét QR → chọn ảnh.', 'success');
-}
-
-// Chỉ ghi nhớ app + sao chép. Việc mở app do chính thẻ <a> người dùng chạm thực hiện,
-// nên KHÔNG render lại modal ở đây (thẻ <a> bị gỡ thì trình duyệt không mở link).
-function triggerBankTransferConfirmFlow(appId, info) {
-  const st = info || fundBankPayState;
-  if (!st) return;
-  const item = POPULAR_BANK_APPS.find(x => x.app === appId);
-  if (!item) return;
-  const isAll = st.payMode === 'all' && st.unpaidCount > 1;
-  const monthToken = isAll ? `${st.unpaidCount} KY` : formatMonthVN(st.monthStr);
-  setPreferredBankApp(appId);
-  if (item.autofill) {
-    copyTextToClipboard(buildFundTransferNote(st.template, monthToken, st.mssv), 'Đang mở app. Đã sao chép nội dung CK để dự phòng.');
-  } else {
-    copyTextToClipboard(String(st.accountNumber), 'Đã sao chép STK. App này không tự điền: hãy dán STK hoặc quét ảnh QR.');
-  }
 }
 
 function openFundBankPayModal(opts = {}) {
@@ -6478,26 +6476,16 @@ function renderFundBankPayModalBody() {
   const amount = isAll ? st.unpaidTotal : st.monthlyAmount;
   const monthToken = isAll ? `${st.unpaidCount} KY` : formatMonthVN(st.monthStr);
   const addInfo = buildFundTransferNote(st.template, monthToken, st.mssv);
-  const env = getFundClientEnv();
-
   if (sub) {
     sub.textContent = `${st.bankName || 'Ngân hàng'} • ${st.accountNumber} • ${formatVND(amount)}`;
   }
 
-  const bankInfo = resolveVietQrBank(st.bankName);
   const qrUrl = buildVietQrImageUrl({
     bankName: st.bankName,
     accountNumber: st.accountNumber,
     accountHolder: st.accountHolder,
     amount,
     addInfo
-  });
-
-  const prefApp = getPreferredBankApp();
-  const sortedApps = POPULAR_BANK_APPS.slice().sort((a, b) => {
-    if (a.app === prefApp) return -1;
-    if (b.app === prefApp) return 1;
-    return 0;
   });
 
   const modeSwitchHtml = st.unpaidCount > 1 ? `
@@ -6513,46 +6501,13 @@ function renderFundBankPayModalBody() {
         <img src="${escapeAttr(qrUrl)}" alt="Mã VietQR đóng quỹ" />
       </div>
       <button type="button" data-act="fund-save-qr" data-val="${escapeAttr(qrUrl)}" class="bank-qr-save">⬇ Lưu ảnh QR</button>
-      <p class="bank-pay-hint">Dự phòng cho mọi app: lưu ảnh → mở app ngân hàng → Quét QR → chọn ảnh từ thư viện.</p>
+      <p class="bank-pay-hint">Lưu ảnh → mở app ngân hàng → Quét QR → chọn ảnh từ thư viện.</p>
     </div>
   ` : `
     <div class="p-3.5 rounded-2xl bg-amber-50 border border-amber-200 text-xs text-amber-800">
       Ngân hàng/ví <strong>${escapeHtml(st.bankName || 'chưa rõ')}</strong> chưa hỗ trợ VietQR tự động. Vui lòng dùng nút Copy STK và Nội dung bên dưới.
     </div>
   `;
-
-  const chipHtml = item => {
-    const isPref = item.app === prefApp;
-    const link = buildVietQrDeepLink(item.app, {
-      bankName: st.bankName,
-      accountNumber: st.accountNumber,
-      accountHolder: st.accountHolder,
-      amount,
-      addInfo
-    });
-    return `<a href="${escapeAttr(link)}" target="_blank" rel="noopener" data-act="fund-pick-bank-app" data-val="${escapeAttr(item.app)}" class="bank-app-chip ${isPref ? 'bank-app-chip-pref' : ''}">${isPref ? '★ ' : ''}${escapeHtml(item.label)}</a>`;
-  };
-
-  let appsGridHtml = '';
-  if (bankInfo && !env.mobile) {
-    appsGridHtml = `<p class="bank-pay-hint">Trên máy tính: dùng app ngân hàng trên điện thoại để quét mã QR phía trên.</p>`;
-  } else if (bankInfo) {
-    appsGridHtml = `
-    <div class="space-y-2">
-      ${env.inApp ? `
-        <div class="bank-pay-warn">
-          Bạn đang mở trang trong một ứng dụng khác (Zalo, Facebook…) nên có thể không mở được app ngân hàng. Chọn ⋯ → “Mở bằng trình duyệt” (${env.ios ? 'Safari' : 'Chrome'}).
-          <button type="button" data-act="fund-copy-link" class="bank-qr-save">Copy link trang</button>
-        </div>
-      ` : ''}
-      <span class="text-xs font-extrabold text-slate-800">Chọn app ngân hàng BẠN đang dùng</span>
-      <p class="bank-pay-hint">Hỗ trợ tự điền (bạn vẫn kiểm tra và xác nhận trong app):</p>
-      <div class="grid grid-cols-3 gap-2">${sortedApps.filter(x => x.autofill).map(chipHtml).join('')}</div>
-      <p class="bank-pay-hint">Không tự điền (dùng ảnh QR hoặc Copy):</p>
-      <div class="grid grid-cols-3 gap-2">${sortedApps.filter(x => !x.autofill).map(chipHtml).join('')}</div>
-      <p class="bank-pay-hint">Chỉ thấy trang web hoặc kho ứng dụng? Quay lại đây và dùng ảnh QR.</p>
-    </div>`;
-  }
 
   body.innerHTML = `
     ${modeSwitchHtml}
@@ -6586,7 +6541,6 @@ function renderFundBankPayModalBody() {
         <button type="button" data-act="fund-copy-note" data-val="${escapeAttr(addInfo)}" class="flex-1 py-2 rounded-xl bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 text-xs font-bold cursor-pointer">Copy nội dung</button>
       </div>
     </div>
-    ${appsGridHtml}
   `;
   prepareFundQrFile(qrUrl);
 }
@@ -6637,7 +6591,7 @@ function renderFundBankCard(monthStr, unpaidCount) {
         <div class="text-xs text-slate-500">Nội dung CK gợi ý: <span class="font-mono font-semibold text-slate-700">${escapeHtml(transferNote)}</span></div>
       </div>
       <div class="flex items-center gap-2 flex-wrap shrink-0">
-        <button type="button" data-act="fund-open-pay-modal" class="px-3.5 py-2 rounded-xl btn-theme text-xs font-bold cursor-pointer whitespace-nowrap">📱 QR / Mở Ngân hàng</button>
+        <button type="button" data-act="fund-open-pay-modal" class="px-3.5 py-2 rounded-xl btn-theme text-xs font-bold cursor-pointer whitespace-nowrap">📱 Mã QR chuyển khoản</button>
         <button type="button" data-act="fund-copy-stk" data-val="${escapeAttr(cfg.accountNumber)}" class="px-3 py-2 rounded-xl bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 text-xs font-bold cursor-pointer whitespace-nowrap">📋 Copy STK</button>
         <button type="button" data-act="fund-copy-note" data-val="${escapeAttr(transferNote)}" class="px-3 py-2 rounded-xl bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 text-xs font-bold cursor-pointer whitespace-nowrap">Copy nội dung</button>
         ${canManage ? `<button type="button" data-act="fund-goto-config" class="px-3 py-2 rounded-xl bg-white hover:bg-slate-100 text-slate-600 border border-slate-200 text-xs font-bold cursor-pointer">Sửa</button>` : ''}
@@ -7502,7 +7456,7 @@ function buildProfilePrivacyAndFundHtml(u, linkedMem) {
       </div>
       <div class="space-y-1.5 max-h-64 overflow-y-auto pr-1">${rowsHtml}</div>
       ${(summary.unpaidCount > 0 && (summary.accountNumber || getFundConfigSafe().accountNumber)) ? `
-        <button type="button" data-act="fund-open-pay-modal-reminder" class="w-full py-2 rounded-xl btn-theme text-xs font-bold cursor-pointer shadow-xs">📱 Đóng quỹ nhanh (QR / Mở App Ngân hàng)</button>
+        <button type="button" data-act="fund-open-pay-modal-reminder" class="w-full py-2 rounded-xl btn-theme text-xs font-bold cursor-pointer shadow-xs">📱 Đóng quỹ nhanh bằng mã QR</button>
       ` : ''}
     </div>
   `;
@@ -7553,7 +7507,7 @@ function maybeShowFundReminderModal() {
         ${s.accountHolder ? `<div class="text-slate-600">Chủ TK: <strong>${escapeHtml(s.accountHolder)}</strong></div>` : ''}
         <div class="text-slate-500">Nội dung CK: <span class="font-mono font-semibold text-slate-700">${escapeHtml(transferNote)}</span></div>
         <div class="flex items-center gap-2 flex-wrap pt-1">
-          <button type="button" data-act="fund-open-pay-modal-reminder" class="px-3 py-1.5 rounded-xl btn-theme text-xs font-bold cursor-pointer">📱 QR / Mở Ngân hàng</button>
+          <button type="button" data-act="fund-open-pay-modal-reminder" class="px-3 py-1.5 rounded-xl btn-theme text-xs font-bold cursor-pointer">📱 Mã QR chuyển khoản</button>
           <button type="button" data-act="fund-copy-stk" data-val="${escapeAttr(s.accountNumber)}" class="px-3 py-1.5 rounded-xl bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 text-xs font-bold cursor-pointer">📋 Copy STK</button>
           <button type="button" data-act="fund-copy-note" data-val="${escapeAttr(transferNote)}" class="px-3 py-1.5 rounded-xl bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 text-xs font-bold cursor-pointer">Copy nội dung</button>
         </div>
@@ -7722,16 +7676,11 @@ function setupDelegatedAppEvents() {
       case 'fund-pay-mode':
         setFundBankPayMode(el.getAttribute('data-val') || 'single');
         break;
-      case 'fund-pick-bank-app': {
-        const appId = el.getAttribute('data-val') || '';
-        if (appId) triggerBankTransferConfirmFlow(appId, fundBankPayState);
-        break;
-      }
       case 'fund-save-qr':
         saveFundQrImage(el.getAttribute('data-val') || '');
         break;
-      case 'fund-copy-link':
-        copyTextToClipboard(window.location.origin + window.location.pathname, 'Đã sao chép link. Dán vào Safari/Chrome.');
+      case 'member-tab':
+        switchMemberTab(el.getAttribute('data-val') || 'points');
         break;
       case 'fund-goto-config':
         switchFundSubtab('config');
