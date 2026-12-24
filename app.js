@@ -2703,6 +2703,8 @@ function renderPublicFundLogs() {
   const pagerEl = document.getElementById('publicFundLogPaginationBar');
   const countEl = document.getElementById('publicFundLogCountInfo');
   if (!tbody || !mobileList) return;
+  const payBox = document.getElementById('logsFundPayCard');
+  if (payBox) payBox.innerHTML = buildMemberPayCardHtml();
 
   const q = (document.getElementById('publicFundLogSearch') ? document.getElementById('publicFundLogSearch').value : '').trim().toLowerCase();
   const fType = document.getElementById('publicFundLogType') ? document.getElementById('publicFundLogType').value : 'ALL';
@@ -7389,6 +7391,41 @@ async function saveFundConfigForm(e) {
 }
 
 
+// Thẻ đóng quỹ cho Thành viên / CTV (không có số dư, không mở thêm quyền quản lý quỹ)
+function buildMemberPayCardHtml() {
+  if (!appState.currentUser || canViewFund()) return '';
+  const s = personalFundSummaryState || {};
+  const cfg = getFundConfigSafe();
+  const accountNumber = s.accountNumber || cfg.accountNumber || '';
+  const linked = findLinkedMemberForUser(appState.currentUser);
+  const note = buildFundTransferNote(
+    s.transferTemplate || cfg.transferTemplate,
+    formatMonthVN(s.currentMonth || getLocalMonthString()),
+    (linked && linked.mssv) || appState.currentUser.username || 'MSSV'
+  );
+  const status = s.unpaidCount > 0
+    ? `<span class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-rose-50 text-rose-700 border border-rose-200">Còn ${escapeHtml(s.unpaidCount)} kỳ (${formatVND(s.unpaidTotal)})</span>`
+    : '';
+  const btn = 'px-3 py-2 rounded-xl bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 text-xs font-bold cursor-pointer';
+  return `
+    <div class="p-4 rounded-2xl bg-slate-50 border border-slate-200/80 space-y-2 text-xs">
+      <div class="flex items-center justify-between gap-2 flex-wrap">
+        <div class="text-sm font-extrabold text-slate-900">Đóng quỹ</div>
+        ${status}
+      </div>
+      ${accountNumber ? `
+        <div class="text-slate-600">${formatVND(s.monthlyAmount || cfg.monthlyAmount)} / tháng • ${escapeHtml(s.bankName || cfg.bankName || 'Ngân hàng')} • <strong class="font-mono text-slate-900">${escapeHtml(accountNumber)}</strong></div>
+        <div class="text-slate-500">Nội dung CK: <span class="font-mono font-semibold text-slate-700">${escapeHtml(note)}</span></div>
+        <div class="flex gap-2 flex-wrap pt-1">
+          <button type="button" data-act="fund-open-pay-modal-reminder" class="px-3 py-2 rounded-xl btn-theme text-xs font-bold cursor-pointer">📱 Mã QR chuyển khoản</button>
+          <button type="button" data-act="fund-copy-stk" data-val="${escapeAttr(accountNumber)}" class="${btn}">📋 Copy STK</button>
+          <button type="button" data-act="fund-copy-note" data-val="${escapeAttr(note)}" class="${btn}">Copy nội dung</button>
+        </div>
+      ` : '<div class="text-slate-500">Chưa nhận được số tài khoản quỹ. Vui lòng liên hệ Thủ quỹ.</div>'}
+    </div>
+  `;
+}
+
 function buildProfilePrivacyAndFundHtml(u, linkedMem) {
   const allowPublic = u.allowPublicHistory !== false;
   const privacyHtml = `
@@ -7429,7 +7466,7 @@ function buildProfilePrivacyAndFundHtml(u, linkedMem) {
     };
   }
   if (!summary || !Array.isArray(summary.history) || summary.history.length === 0) {
-    return privacyHtml;
+    return buildMemberPayCardHtml() + privacyHtml;
   }
 
   const rowsHtml = summary.history.map(h => {
@@ -7455,12 +7492,12 @@ function buildProfilePrivacyAndFundHtml(u, linkedMem) {
         </span>
       </div>
       <div class="space-y-1.5 max-h-64 overflow-y-auto pr-1">${rowsHtml}</div>
-      ${(summary.unpaidCount > 0 && (summary.accountNumber || getFundConfigSafe().accountNumber)) ? `
+      ${(canViewFund() && summary.unpaidCount > 0 && (summary.accountNumber || getFundConfigSafe().accountNumber)) ? `
         <button type="button" data-act="fund-open-pay-modal-reminder" class="w-full py-2 rounded-xl btn-theme text-xs font-bold cursor-pointer shadow-xs">📱 Đóng quỹ nhanh bằng mã QR</button>
       ` : ''}
     </div>
   `;
-  return privacyHtml + fundHtml;
+  return buildMemberPayCardHtml() + privacyHtml + fundHtml;
 }
 
 async function togglePersonalHistoryPrivacy(allowPublic) {
