@@ -1967,7 +1967,14 @@ const MOBILE_NAV_META = {
   }
 };
 
+// Tài khoản không vào được Quỹ Media có mục "Đóng quỹ" riêng trong Menu
 function getMobileNavLayoutForUser() {
+  const layout = getBaseMobileNavLayout();
+  if (appState.currentUser && !canViewFund()) layout.sheet = ['dues', ...layout.sheet];
+  return layout;
+}
+
+function getBaseMobileNavLayout() {
   const showScoring = canAccessScoring();
   const showAttendance = hasPerm('attendance');
   const showMembers = hasPerm('manageMembers');
@@ -2056,6 +2063,14 @@ function renderMobileBottomNavAndSheet() {
         <button type="button" data-act="msheet-pwa" class="p-3.5 rounded-2xl bg-theme-soft border border-theme-soft text-left cursor-pointer">
           <div class="text-sm font-bold text-theme">📲 Cài App</div>
           <div class="text-xs text-slate-600 mt-0.5">Lưu ra màn hình chính</div>
+        </button>
+      `;
+    }
+    if (key === 'dues') {
+      return `
+        <button type="button" data-act="msheet-dues" class="p-3.5 rounded-2xl bg-slate-50 hover:bg-slate-100 border border-slate-200/80 text-left cursor-pointer">
+          <div class="text-sm font-bold text-slate-900">💳 Đóng quỹ</div>
+          <div class="text-xs text-slate-500 mt-0.5">Mã QR, số tài khoản</div>
         </button>
       `;
     }
@@ -2703,8 +2718,6 @@ function renderPublicFundLogs() {
   const pagerEl = document.getElementById('publicFundLogPaginationBar');
   const countEl = document.getElementById('publicFundLogCountInfo');
   if (!tbody || !mobileList) return;
-  const payBox = document.getElementById('logsFundPayCard');
-  if (payBox) payBox.innerHTML = buildMemberPayCardHtml();
 
   const q = (document.getElementById('publicFundLogSearch') ? document.getElementById('publicFundLogSearch').value : '').trim().toLowerCase();
   const fType = document.getElementById('publicFundLogType') ? document.getElementById('publicFundLogType').value : 'ALL';
@@ -7712,6 +7725,10 @@ function setupDelegatedAppEvents() {
         break;
       case 'fund-pay-mode':
         setFundBankPayMode(el.getAttribute('data-val') || 'single');
+        break;
+      case 'msheet-dues':
+        closeMobileMoreSheet();
+        openFundBankPayModal();
         break;
       case 'fund-save-qr':
         saveFundQrImage(el.getAttribute('data-val') || '');
