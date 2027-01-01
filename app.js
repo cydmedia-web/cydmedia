@@ -25,7 +25,8 @@ const PERMISSION_LABELS = {
   deleteLogs: 'Xóa nhật ký',
   manageSettings: 'Cài đặt giao diện/quy chế',
   manageAccounts: 'Quản lý tài khoản',
-  manageFund: 'Quản lý quỹ CLB (Thủ quỹ)'
+  manageFund: 'Quản lý quỹ CLB (Thủ quỹ)',
+  manageEvents: 'Quản lý lịch hoạt động & Sự kiện'
 };
 
 const FUND_CATEGORIES_IN = ['Quỹ tháng', 'Tài trợ / Ủng hộ', 'Doanh thu / Sự kiện', 'Hoàn ứng', 'Số dư đầu kỳ', 'Thu khác'];
@@ -72,7 +73,7 @@ function getDefaultAccounts() {
       permissions: {
         addP: true, addR: true, addD: true,
         manageMembers: true, attendance: true, deleteLogs: true,
-        manageSettings: true, manageAccounts: true, manageFund: true
+        manageSettings: true, manageAccounts: true, manageFund: true, manageEvents: true
       }
     },
     {
@@ -86,7 +87,7 @@ function getDefaultAccounts() {
       permissions: {
         addP: true, addR: true, addD: true,
         manageMembers: true, attendance: true, deleteLogs: true,
-        manageSettings: true, manageAccounts: true, manageFund: true
+        manageSettings: true, manageAccounts: true, manageFund: true, manageEvents: true
       }
     }
   ];
@@ -324,6 +325,7 @@ let appState = {
   accounts: [],
   fundTransactions: [],
   fundConfig: getDefaultFundConfig(),
+  events: [],
   settings: getDefaultSettings(),
   currentUser: null,
   activeTab: 'ranking',
@@ -379,7 +381,7 @@ function syncMemberAccounts(membersList, accountsList) {
         permissions: {
           addP: false, addR: false, addD: false,
           manageMembers: false, attendance: false, deleteLogs: false,
-          manageSettings: false, manageAccounts: false, manageFund: false
+          manageSettings: false, manageAccounts: false, manageFund: false, manageEvents: false
         }
       });
     } else if (!acc.isSuperAdmin) {
@@ -502,6 +504,7 @@ function loadState() {
         appState.fundTransactions = Array.isArray(parsed.fundTransactions) ? parsed.fundTransactions : [];
         appState.fundConfig = { ...getDefaultFundConfig(), ...((parsed.fundConfig && typeof parsed.fundConfig === 'object') ? parsed.fundConfig : {}) };
         publicFundLogsState = Array.isArray(parsed.publicFundLogs) ? parsed.publicFundLogs : [];
+        appState.events = Array.isArray(parsed.events) ? parsed.events : [];
         appState.accounts = syncMemberAccounts(appState.members, (Array.isArray(parsed.accounts) && parsed.accounts.length > 0) ? parsed.accounts : getDefaultAccounts());
         appState.settings = {
           ...defSet,
@@ -538,6 +541,7 @@ function loadState() {
   appState.attendanceSessions = [];
   appState.fundTransactions = [];
   appState.fundConfig = getDefaultFundConfig();
+  appState.events = [];
   appState.accounts = getDefaultAccounts();
   appState.settings = defSet;
   appState.currentUser = null;
@@ -706,6 +710,7 @@ function saveState(skipCloudPush = false, recordUndo = false) {
       fundTransactions: appState.fundTransactions,
       fundConfig: appState.fundConfig,
       publicFundLogs: publicFundLogsState,
+      events: appState.events,
       accounts: appState.accounts,
       settings: appState.settings,
       partVersions: lastKnownPartVersions,
@@ -845,6 +850,7 @@ function applyCloudPayloadAfterAuth(json) {
     appState.attendanceSessions = [];
     appState.fundTransactions = [];
     appState.fundConfig = getDefaultFundConfig();
+  appState.events = [];
     appState.accounts = [];
     appState.currentUser = json.user || {
       username: (sessionTokenState && sessionTokenState.username) || '',
@@ -864,6 +870,7 @@ function applyCloudPayloadAfterAuth(json) {
   appState.logs = Array.isArray(payloadData.logs) ? payloadData.logs : [];
   appState.attendanceSessions = Array.isArray(payloadData.attendanceSessions) ? payloadData.attendanceSessions : [];
   appState.fundTransactions = Array.isArray(payloadData.fundTransactions) ? payloadData.fundTransactions : [];
+  appState.events = Array.isArray(payloadData.events) ? payloadData.events : [];
   appState.fundConfig = { ...getDefaultFundConfig(), ...((payloadData.fundConfig && typeof payloadData.fundConfig === 'object') ? payloadData.fundConfig : {}) };
   const rawAccs = (Array.isArray(payloadData.accounts) && payloadData.accounts.length > 0)
     ? payloadData.accounts
@@ -1129,6 +1136,7 @@ function logoutUser(skipServerLogout = false) {
   appState.attendanceSessions = [];
   appState.fundTransactions = [];
   appState.fundConfig = getDefaultFundConfig();
+  appState.events = [];
   appState.accounts = getDefaultAccounts();
   appState.settings = {
     ...getDefaultSettings(),
@@ -1485,6 +1493,7 @@ function updateAuthUI() {
   toggleEl('tab-btn-attendance', showAttendance);
   toggleEl('tab-btn-fund', showFund);
   toggleEl('tab-btn-settings', showSettings);
+  toggleEl('btnCreateEvent', canManageEvents());
 
   renderMobileBottomNavAndSheet();
 
@@ -1497,6 +1506,7 @@ function updateAuthUI() {
   if (appState.activeTab === 'members') renderMembersTab();
   if (appState.activeTab === 'attendance') renderAttendanceTab();
   if (appState.activeTab === 'fund') renderFundTab();
+  if (appState.activeTab === 'events') renderEventsTab();
   if (appState.activeTab === 'settings') renderSettingsTab();
 }
 
@@ -1869,6 +1879,7 @@ const TAB_TITLE_MAP = {
   members: { labelKey: 'tabMembers', fallback: 'Quản lý thành viên' },
   attendance: { labelKey: 'tabAttendance', fallback: 'Điểm danh' },
   fund: { labelKey: 'tabFund', fallback: 'Quỹ Media' },
+  events: { labelKey: '', fallback: 'Sự kiện' },
   settings: { labelKey: 'tabSettings', fallback: 'Cài đặt hệ thống' }
 };
 
@@ -1960,6 +1971,13 @@ const MOBILE_NAV_META = {
     sheetSub: 'Hồ sơ, đóng quỹ & riêng tư',
     icon: '<svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"/></svg>'
   },
+  events: {
+    label: 'Sự kiện',
+    fullLabel: 'Sự kiện & Lịch hoạt động',
+    sheetTitle: '📅 Sự kiện',
+    sheetSub: 'Deadline, đăng ký & điểm danh',
+    icon: '<svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>'
+  },
   more: {
     label: 'Menu',
     fullLabel: 'Menu chức năng',
@@ -1970,6 +1988,9 @@ const MOBILE_NAV_META = {
 // Tài khoản không vào được Quỹ Media có mục "Đóng quỹ" riêng trong Menu
 function getMobileNavLayoutForUser() {
   const layout = getBaseMobileNavLayout();
+  if (!layout.bar.includes('events') && !layout.sheet.includes('events')) {
+    layout.sheet = ['events', ...layout.sheet];
+  }
   if (appState.currentUser && !canViewFund()) layout.sheet = ['dues', ...layout.sheet];
   return layout;
 }
@@ -2137,6 +2158,7 @@ function switchTab(tabId) {
   if (tabId === 'members') renderMembersTab();
   if (tabId === 'attendance') renderAttendanceTab();
   if (tabId === 'fund') renderFundTab();
+  if (tabId === 'events') renderEventsTab();
   if (tabId === 'settings') renderSettingsTab();
 
   window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -4817,7 +4839,8 @@ function exportFullBackupJSON() {
     data: {
       members: appState.members, logs: appState.logs,
       attendanceSessions: appState.attendanceSessions, accounts: appState.accounts, settings: appState.settings,
-      fundTransactions: appState.fundTransactions, fundConfig: appState.fundConfig
+      fundTransactions: appState.fundTransactions, fundConfig: appState.fundConfig,
+      events: appState.events
     }
   };
   const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json;charset=utf-8' });
@@ -4851,6 +4874,7 @@ function handleImportBackupJSON(e) {
         appState.logs = data.logs;
         appState.attendanceSessions = Array.isArray(data.attendanceSessions) ? data.attendanceSessions : [];
         if (Array.isArray(data.fundTransactions)) appState.fundTransactions = data.fundTransactions;
+        if (Array.isArray(data.events)) appState.events = data.events;
         if (data.fundConfig && typeof data.fundConfig === 'object') appState.fundConfig = { ...getDefaultFundConfig(), ...data.fundConfig };
         appState.accounts = (Array.isArray(data.accounts) && data.accounts.length > 0) ? data.accounts : getDefaultAccounts();
         appState.settings = {
@@ -4879,7 +4903,8 @@ function handleImportBackupJSON(e) {
                 accounts: appState.accounts,
                 settings: appState.settings,
                 fundTransactions: appState.fundTransactions,
-                fundConfig: appState.fundConfig
+                fundConfig: appState.fundConfig,
+                events: appState.events
               }
             })
           }).then(r => r.json()).then(j => {
@@ -4983,7 +5008,7 @@ function computePartHash(partName) {
 }
 
 function refreshBaselinePartHashes() {
-  ['members', 'logs', 'attendanceSessions', 'accounts', 'settings', 'fundTransactions', 'fundConfig'].forEach(p => {
+  ['members', 'logs', 'attendanceSessions', 'accounts', 'settings', 'fundTransactions', 'fundConfig', 'events'].forEach(p => {
     baselinePartHashes[p] = computePartHash(p);
   });
 }
@@ -5081,6 +5106,74 @@ function updateCloudSyncUI(status = 'idle', customMsg = '') {
 }
 
 // Gửi từng thao tác cụ thể lên Server để áp vào dữ liệu mới nhất
+
+// ==================== GLOBAL SAVING INDICATOR & BUTTON LOCK ====================
+let activeSavingOpsCount = 0;
+let lastClickedOpBtn = null;
+let lastClickedOpBtnAt = 0;
+
+function setGlobalSavingVisible(show, labelText) {
+  let el = document.getElementById('globalSavingIndicator');
+  if (!el) {
+    el = document.createElement('div');
+    el.id = 'globalSavingIndicator';
+    el.setAttribute('data-app-layer', '');
+    el.setAttribute('role', 'status');
+    el.setAttribute('aria-live', 'polite');
+    el.innerHTML = '<span class="saving-spinner" aria-hidden="true"></span><span id="globalSavingText">Đang lưu...</span>';
+    document.body.appendChild(el);
+  }
+  const txt = document.getElementById('globalSavingText');
+  if (txt && labelText) txt.textContent = labelText;
+  if (show) el.classList.add('saving-visible');
+  else el.classList.remove('saving-visible');
+}
+
+function lockTriggerButtonForSave_() {
+  const now = Date.now();
+  let btn = (lastClickedOpBtn && (now - lastClickedOpBtnAt) < 1200 && document.body.contains(lastClickedOpBtn))
+    ? lastClickedOpBtn
+    : null;
+  if (!btn && document.activeElement && document.activeElement.tagName === 'BUTTON') {
+    btn = document.activeElement;
+  }
+  if (!btn || btn.disabled || btn.dataset.cydSavingLock === '1') return null;
+  // Bỏ qua các nút đóng modal hoặc nút icon nhỏ chỉ có 1 ký tự
+  const origHtml = btn.innerHTML;
+  btn.dataset.cydSavingLock = '1';
+  btn.disabled = true;
+  btn.classList.add('opacity-70', 'cursor-wait');
+  btn.innerHTML = '<span class="inline-flex items-center justify-center gap-1.5"><span class="saving-spinner" style="width:12px;height:12px;border-width:2px;"></span><span>Đang lưu...</span></span>';
+  return function unlock() {
+    if (!btn) return;
+    delete btn.dataset.cydSavingLock;
+    if (document.body.contains(btn)) {
+      btn.disabled = false;
+      btn.classList.remove('opacity-70', 'cursor-wait');
+      btn.innerHTML = origHtml;
+    }
+  };
+}
+
+document.addEventListener('click', function(ev) {
+  const b = ev.target && ev.target.closest ? ev.target.closest('button') : null;
+  if (b) {
+    lastClickedOpBtn = b;
+    lastClickedOpBtnAt = Date.now();
+  }
+}, true);
+
+document.addEventListener('submit', function(ev) {
+  const form = ev.target;
+  if (form && form.querySelector) {
+    const subBtn = form.querySelector('button[type="submit"]');
+    if (subBtn) {
+      lastClickedOpBtn = subBtn;
+      lastClickedOpBtnAt = Date.now();
+    }
+  }
+}, true);
+
 async function applyServerOperation(opType, opPayload, allowDuplicate = false) {
   const url = getCloudApiUrl();
   const tok = getSessionTokenData();
@@ -5091,7 +5184,10 @@ async function applyServerOperation(opType, opPayload, allowDuplicate = false) {
   }
 
   isCloudSyncing = true;
-  updateCloudSyncUI('syncing', 'Đang ghi...');
+  activeSavingOpsCount += 1;
+  setGlobalSavingVisible(true, 'Đang lưu...');
+  const unlockTriggerBtn = lockTriggerButtonForSave_();
+  updateCloudSyncUI('syncing', 'Đang lưu...');
   try {
     const finalOpPayload = (allowDuplicate && opPayload && typeof opPayload === 'object')
       ? { ...opPayload, allowDuplicate: true }
@@ -5137,6 +5233,7 @@ async function applyServerOperation(opType, opPayload, allowDuplicate = false) {
     if (Array.isArray(json.members)) appState.members = json.members;
     if (Array.isArray(json.attendanceSessions)) appState.attendanceSessions = json.attendanceSessions;
     if (Array.isArray(json.fundTransactions)) appState.fundTransactions = json.fundTransactions;
+    if (Array.isArray(json.events)) appState.events = json.events;
     if (json.fundConfig && typeof json.fundConfig === 'object') {
       appState.fundConfig = { ...getDefaultFundConfig(), ...json.fundConfig };
     }
@@ -5180,6 +5277,9 @@ async function applyServerOperation(opType, opPayload, allowDuplicate = false) {
     return { ok: false };
   } finally {
     isCloudSyncing = false;
+    activeSavingOpsCount = Math.max(0, activeSavingOpsCount - 1);
+    if (activeSavingOpsCount === 0) setGlobalSavingVisible(false);
+    if (typeof unlockTriggerBtn === 'function') unlockTriggerBtn();
   }
 }
 
@@ -5369,6 +5469,7 @@ async function syncFromCloud(manualNotify = false) {
       if (Array.isArray(json.data.logs)) appState.logs = json.data.logs;
       if (Array.isArray(json.data.attendanceSessions)) appState.attendanceSessions = json.data.attendanceSessions;
       if (Array.isArray(json.data.fundTransactions)) appState.fundTransactions = json.data.fundTransactions;
+      if (Array.isArray(json.data.events)) appState.events = json.data.events;
       if (json.data.fundConfig && typeof json.data.fundConfig === 'object') {
         appState.fundConfig = { ...getDefaultFundConfig(), ...json.data.fundConfig };
       }
@@ -5414,12 +5515,14 @@ async function syncFromCloud(manualNotify = false) {
         populateLogMemberFilter();
         renderRanking();
         renderLogs();
+        if (activeLogsSubtab === 'fund') renderPublicFundLogs();
         renderRulesTab();
         updateAuthUI();
       } else {
         populateLogMemberFilter();
         renderRanking();
         renderLogs();
+        if (activeLogsSubtab === 'fund') renderPublicFundLogs();
         renderRulesTab();
       }
     }
@@ -5911,6 +6014,7 @@ function renderQuickSearchResults() {
     { label: 'Điểm danh sinh hoạt', sub: 'Điểm danh buổi họp & xem lịch sử', icon: '✅', navKey: 'tab:attendance', show: hasPerm('attendance') },
     { label: 'Quản lý thành viên', sub: 'Thêm, sửa hồ sơ & trạng thái TV', icon: '👥', navKey: 'tab:members', show: hasPerm('manageMembers') },
     { label: 'Quỹ CLB', sub: 'Thu quỹ 20k/tháng ngày 10, sổ Thu–Chi & hóa đơn', icon: '💰', navKey: 'tab:fund', show: canViewFund() },
+    { label: 'Sự kiện & Lịch hoạt động', sub: 'Deadline, tự đăng ký & điểm danh sự kiện', icon: '📅', navKey: 'tab:events', show: true },
     { label: 'Cài đặt hệ thống', sub: 'Tài khoản, giao diện, Cloud, năm học', icon: '⚙️', navKey: 'tab:settings', show: canAccessSettings() },
     { label: 'Thông tin tài khoản', sub: 'Đổi ảnh đại diện & xem hồ sơ cá nhân', icon: '👤', navKey: 'profile', show: true },
     { label: 'Bật / tắt Dark Mode', sub: 'Chuyển đổi giao diện sáng / tối', icon: '🌓', navKey: 'darkmode', show: true }
@@ -7579,6 +7683,324 @@ function closeFundReminderModal() {
   modal.classList.remove('flex');
 }
 
+
+// =========================================================================
+// TAB 9: SỰ KIỆN & LỊCH HOẠT ĐỘNG (V13)
+// =========================================================================
+let activeEventFilter = 'all';
+let activeEventId = '';
+
+function canManageEvents() {
+  return hasPerm('manageEvents');
+}
+
+function getEventStatusMeta(status) {
+  if (status === 'completed') return { label: 'Đã kết thúc', cls: 'bg-slate-100 text-slate-600' };
+  if (status === 'cancelled') return { label: 'Đã hủy', cls: 'bg-rose-50 text-rose-700' };
+  return { label: 'Đang mở', cls: 'bg-emerald-50 text-emerald-700' };
+}
+
+function renderEventsTab() {
+  toggleEl('btnCreateEvent', canManageEvents());
+  const all = (appState.events || []).filter(e => e && !e.deletedAt);
+  const linked = findLinkedMemberForUser(appState.currentUser);
+
+  // Deadline sắp tới
+  const dlBox = document.getElementById('eventsUpcomingDeadlines');
+  if (dlBox) {
+    const items = [];
+    all.forEach(ev => {
+      (ev.milestones || []).forEach(ms => {
+        if (!ms || ms.done) return;
+        items.push({ date: ms.date || ev.endDate || ev.startDate || '', title: `${ev.title}: ${ms.title || 'Mốc'}`, id: ev.id });
+      });
+    });
+    items.sort((a, b) => String(a.date).localeCompare(String(b.date)));
+    dlBox.innerHTML = items.slice(0, 5).map(it => `
+      <button type="button" data-act="event-open" data-id="${escapeAttr(it.id)}" class="ev-row w-full text-left cursor-pointer hover:bg-slate-50">
+        <span class="text-xs font-bold text-slate-800">${escapeHtml(it.title)}</span>
+        <span class="text-xs font-mono text-theme">${escapeHtml(formatDateVN(it.date))}</span>
+      </button>
+    `).join('');
+  }
+
+  // Danh sách theo bộ lọc
+  const filtered = all.filter(ev => {
+    if (activeEventFilter === 'short') return ev.type === 'short' && ev.status !== 'completed';
+    if (activeEventFilter === 'long') return ev.type === 'long' && ev.status !== 'completed';
+    if (activeEventFilter === 'done') return ev.status === 'completed' || ev.status === 'cancelled';
+    return true;
+  });
+
+  const listEl = document.getElementById('eventsList');
+  if (listEl) {
+    listEl.innerHTML = filtered.map(ev => {
+      const parts = Array.isArray(ev.participants) ? ev.participants : [];
+      const stMeta = getEventStatusMeta(ev.status);
+      const joined = Boolean(linked && parts.some(p => p.memberId === linked.id));
+      return `
+        <button type="button" data-act="event-open" data-id="${escapeAttr(ev.id)}" class="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-xs text-left space-y-1.5 cursor-pointer hover:border-theme">
+          <div class="flex items-center justify-between gap-2 flex-wrap">
+            <div class="flex items-center gap-1.5 flex-wrap">
+              <span class="px-2 py-0.5 rounded-full text-xs font-bold bg-theme-soft text-theme">${ev.type === 'long' ? 'Dài hạn' : 'Ngắn hạn'}</span>
+              ${joined ? '<span class="px-2 py-0.5 rounded-full text-xs font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">✓ Đã đăng ký</span>' : ''}
+            </div>
+            <span class="px-2 py-0.5 rounded-full text-xs font-bold ${stMeta.cls}">${escapeHtml(stMeta.label)}</span>
+          </div>
+          <div class="text-sm font-extrabold text-slate-900">${escapeHtml(ev.title)}</div>
+          <div class="text-xs text-slate-500">${escapeHtml(formatDateVN(ev.startDate))} → ${escapeHtml(formatDateVN(ev.endDate))} • ${parts.length} người</div>
+        </button>
+      `;
+    }).join('');
+  }
+}
+
+function toggleEventCreateTypeFields() {
+  const typeEl = document.getElementById('evCreateType');
+  const endWrap = document.getElementById('evCreateEndDateWrap');
+  const endInp = document.getElementById('evCreateEndDate');
+  const startInp = document.getElementById('evCreateStartDate');
+  const isLong = typeEl && typeEl.value === 'long';
+  if (endWrap) endWrap.classList.toggle('hidden', !isLong);
+  if (endInp) {
+    endInp.required = Boolean(isLong);
+    if (isLong && !endInp.value && startInp && startInp.value) endInp.value = startInp.value;
+  }
+}
+
+function promptCreateEvent() {
+  if (!canManageEvents()) { showToast('Bạn không có quyền tạo sự kiện.', 'error'); return; }
+  const modal = document.getElementById('eventCreateModal');
+  if (!modal) return;
+  const today = getLocalDateString();
+  document.getElementById('evCreateTitle').value = '';
+  document.getElementById('evCreateType').value = 'short';
+  document.getElementById('evCreateStartDate').value = today;
+  document.getElementById('evCreateEndDate').value = today;
+  document.getElementById('evCreateLocation').value = '';
+  document.getElementById('evCreateDescription').value = '';
+  toggleEventCreateTypeFields();
+  modal.classList.remove('hidden');
+  modal.classList.add('flex');
+  setTimeout(() => document.getElementById('evCreateTitle').focus(), 50);
+}
+
+function closeEventCreateModal() {
+  const modal = document.getElementById('eventCreateModal');
+  if (!modal) return;
+  modal.classList.add('hidden');
+  modal.classList.remove('flex');
+}
+
+async function handleEventCreateSubmit(e) {
+  e.preventDefault();
+  if (!canManageEvents()) { showToast('Bạn không có quyền tạo sự kiện.', 'error'); return; }
+  const title = document.getElementById('evCreateTitle').value.trim();
+  const type = document.getElementById('evCreateType').value === 'long' ? 'long' : 'short';
+  const startDate = document.getElementById('evCreateStartDate').value || getLocalDateString();
+  const endDate = type === 'long' ? (document.getElementById('evCreateEndDate').value || startDate) : startDate;
+  const location = document.getElementById('evCreateLocation').value.trim();
+  const description = document.getElementById('evCreateDescription').value.trim();
+
+  if (!title) return;
+  if (type === 'long' && endDate < startDate) {
+    showToast('Ngày kết thúc không được nhỏ hơn ngày bắt đầu.', 'error');
+    return;
+  }
+
+  const res = await applyServerOperation('SAVE_EVENT', {
+    event: {
+      id: 'ev_' + Date.now(),
+      title,
+      type,
+      startDate,
+      endDate,
+      location,
+      description,
+      status: 'open',
+      milestones: [],
+      rewardPoints: { enabled: true, group: 'P', code: 'E', points: 2 },
+      participants: []
+    }
+  });
+  if (res && res.ok) {
+    closeEventCreateModal();
+    renderEventsTab();
+    showToast('Đã tạo sự kiện mới!', 'success');
+  }
+}
+
+function openEventDrawer(eventId) {
+  const ev = (appState.events || []).find(x => x.id === eventId);
+  if (!ev) return;
+  activeEventId = ev.id;
+  const stMeta = getEventStatusMeta(ev.status);
+
+  document.getElementById('eventDrawerId').value = ev.id;
+  document.getElementById('eventDrawerTitle').textContent = ev.title || 'Chi tiết sự kiện';
+  document.getElementById('eventTypeBadge').textContent = ev.type === 'long' ? 'Dài hạn' : 'Ngắn hạn';
+  const stBadge = document.getElementById('eventStatusBadge');
+  if (stBadge) {
+    stBadge.textContent = stMeta.label;
+    stBadge.className = `px-2 py-0.5 rounded-full text-xs font-bold ${stMeta.cls}`;
+  }
+  document.getElementById('eventDescription').textContent = ev.description || '';
+
+  const isLong = ev.type === 'long';
+  toggleEl('eventShortInfo', !isLong);
+  toggleEl('eventLongInfo', isLong);
+  const parts = Array.isArray(ev.participants) ? ev.participants : [];
+
+  if (!isLong) {
+    document.getElementById('eventDate').textContent = formatDateVN(ev.startDate);
+    document.getElementById('eventTime').textContent = (ev.startTime || ev.endTime) ? `${ev.startTime || ''} - ${ev.endTime || ''}` : '—';
+    document.getElementById('eventLocation').textContent = ev.location || '—';
+    document.getElementById('eventCapacity').textContent = `${parts.length} TV`;
+  } else {
+    document.getElementById('eventStartDate').textContent = formatDateVN(ev.startDate);
+    document.getElementById('eventEndDate').textContent = formatDateVN(ev.endDate);
+    document.getElementById('eventLead').textContent = ev.lead || 'BCN';
+    document.getElementById('eventLongCount').textContent = `${parts.length} TV`;
+    const ms = Array.isArray(ev.milestones) ? ev.milestones : [];
+    const doneCnt = ms.filter(m => m.done).length;
+    const prog = document.getElementById('eventProgress');
+    if (prog) { prog.max = Math.max(1, ms.length); prog.value = doneCnt; }
+  }
+
+  // Mốc deadline
+  const dlList = document.getElementById('eventDeadlineList');
+  const today = getLocalDateString();
+  dlList.innerHTML = (ev.milestones || []).map(m => {
+    const overdue = !m.done && m.date && m.date < today;
+    return `<li class="${overdue ? 'ev-overdue' : ''}">${escapeHtml(m.title || 'Mốc')} — <strong>${escapeHtml(formatDateVN(m.date))}</strong> ${m.done ? '✓' : ''}</li>`;
+  }).join('');
+
+  // Trạng thái đăng ký của tôi
+  const linked = findLinkedMemberForUser(appState.currentUser);
+  const joined = Boolean(linked && parts.some(p => p.memberId === linked.id));
+  document.getElementById('eventMyStatus').textContent = joined ? 'Bạn đã đăng ký sự kiện này.' : 'Bạn chưa đăng ký sự kiện này.';
+  toggleEl('btnEventRegister', !joined && ev.status === 'open');
+  toggleEl('btnEventUnregister', joined && ev.status === 'open');
+
+  // Khu vực quản lý BCN/Admin
+  const canMgr = canManageEvents();
+  toggleEl('eventManageSection', canMgr);
+  toggleEl('eventAttendanceSection', canMgr || hasPerm('attendance'));
+  toggleEl('eventFinishSection', canMgr && ev.status !== 'completed');
+
+  if (canMgr) {
+    const sel = document.getElementById('eventAddMember');
+    const joinedIds = new Set(parts.map(p => p.memberId));
+    const availMembers = (appState.members || [])
+      .filter(m => !isMemberLockedStatus(m.memberType) && !joinedIds.has(m.id));
+    sel.innerHTML = availMembers.length
+      ? availMembers.map(m => `<option value="${escapeAttr(m.id)}">${escapeHtml(m.name)} (${escapeHtml(m.mssv)})</option>`).join('')
+      : '<option value="">-- Tất cả TV đã có trong sự kiện --</option>';
+    const addBtn = document.getElementById('btnEventAddMember');
+    if (addBtn) {
+      addBtn.disabled = availMembers.length === 0;
+      addBtn.classList.toggle('opacity-50', availMembers.length === 0);
+      addBtn.classList.toggle('cursor-not-allowed', availMembers.length === 0);
+    }
+  }
+
+  // Clone template danh sách tham gia
+  const pList = document.getElementById('eventParticipantList');
+  const pTpl = document.getElementById('tplEventParticipant');
+  pList.innerHTML = '';
+  parts.forEach(p => {
+    const node = pTpl.content.firstElementChild.cloneNode(true);
+    node.setAttribute('data-member-id', p.memberId);
+    node.querySelector('[data-field="name"]').textContent = p.name || p.memberId;
+    node.querySelector('[data-field="role"]').textContent = `${p.role || 'Thành viên'} • ${p.mssv || ''}`;
+    const rmBtn = node.querySelector('[data-act="event-remove-member"]');
+    if (rmBtn && canMgr && ev.status !== 'completed') rmBtn.classList.remove('hidden');
+    pList.appendChild(node);
+  });
+
+  // Clone template điểm danh
+  const aList = document.getElementById('eventAttendanceList');
+  const aTpl = document.getElementById('tplEventAttendance');
+  aList.innerHTML = '';
+  parts.forEach(p => {
+    const node = aTpl.content.firstElementChild.cloneNode(true);
+    node.setAttribute('data-member-id', p.memberId);
+    node.querySelector('[data-field="name"]').textContent = p.name || p.memberId;
+    node.querySelector('[data-field="status"]').value = p.attendanceStatus || 'ontime';
+    node.querySelector('[data-field="excused"]').value = p.excused ? 'yes' : 'no';
+    aList.appendChild(node);
+  });
+
+  // Chặn bấm nhầm Lưu điểm danh / Kết thúc khi chưa có người tham gia
+  const isEmptyParts = parts.length === 0;
+  ['btnEventSaveAttendance', 'btnEventFinish'].forEach(btnId => {
+    const btn = document.getElementById(btnId);
+    if (!btn) return;
+    btn.disabled = isEmptyParts;
+    btn.classList.toggle('opacity-50', isEmptyParts);
+    btn.classList.toggle('cursor-not-allowed', isEmptyParts);
+    btn.title = isEmptyParts ? 'Cần có ít nhất 1 thành viên tham gia trước khi thao tác' : '';
+  });
+
+  // Hạng mục điểm P
+  const pSel = document.getElementById('eventPointCategory');
+  const pCats = (appState.settings.categories && appState.settings.categories.P) || [];
+  pSel.innerHTML = pCats.map(c => `<option value="${escapeAttr(c.code)}">${escapeHtml(c.label)}</option>`).join('');
+  const rew = ev.rewardPoints || {};
+  pSel.value = rew.code || 'E';
+  document.getElementById('eventPointValue').value = rew.points !== undefined ? rew.points : 2;
+
+  const modal = document.getElementById('eventDrawerModal');
+  modal.classList.remove('hidden');
+  modal.classList.add('flex');
+}
+
+function closeEventDrawer() {
+  const modal = document.getElementById('eventDrawerModal');
+  if (!modal) return;
+  modal.classList.add('hidden');
+  modal.classList.remove('flex');
+}
+
+async function saveEventAttendanceFromDrawer() {
+  if (!activeEventId) return;
+  const rows = document.querySelectorAll('#eventAttendanceList [data-member-id]');
+  const records = Array.from(rows).map(row => ({
+    memberId: row.getAttribute('data-member-id'),
+    status: row.querySelector('[data-field="status"]').value,
+    excused: row.querySelector('[data-field="excused"]').value === 'yes'
+  }));
+  const res = await applyServerOperation('SAVE_EVENT_ATTENDANCE', { eventId: activeEventId, records });
+  if (res && res.ok) {
+    renderEventsTab();
+    openEventDrawer(activeEventId);
+    showToast('Đã lưu điểm danh sự kiện!', 'success');
+  }
+}
+
+function confirmFinishEventFromDrawer() {
+  if (!activeEventId) return;
+  const ev = (appState.events || []).find(x => x.id === activeEventId);
+  if (!ev) return;
+  const pointCode = document.getElementById('eventPointCategory').value || 'E';
+  const points = Number(document.getElementById('eventPointValue').value) || 0;
+  const eligible = (ev.participants || []).filter(p => p && p.attendanceStatus !== 'absent').length;
+  openConfirmModal(
+    'Kết thúc sự kiện & cộng điểm?',
+    `Sự kiện "${ev.title}" sẽ cộng +${points}đ (${pointCode}) cho ${eligible} thành viên không vắng. Ai không đăng ký trước vẫn có thể thêm bù ở tab Nhập điểm.`,
+    async () => {
+      const res = await applyServerOperation('COMPLETE_EVENT', { eventId: activeEventId, pointCode, points });
+      if (res && res.ok) {
+        renderEventsTab();
+        renderRanking();
+        renderLogs();
+        openEventDrawer(activeEventId);
+        showToast(`Đã kết thúc sự kiện & cộng điểm cho ${(res.json && res.json.awardedCount) || 0} TV!`, 'success');
+      }
+    }
+  );
+}
+
 let delegatedEventsBound = false;
 function setupDelegatedAppEvents() {
   if (delegatedEventsBound) return;
@@ -7768,6 +8190,75 @@ function setupDelegatedAppEvents() {
       case 'public-fund-log-page':
         changePublicFundLogPage(Number(el.getAttribute('data-arg')) || 0);
         break;
+      case 'event-filter':
+        activeEventFilter = el.getAttribute('data-filter') || 'all';
+        document.querySelectorAll('#tab-events [data-act="event-filter"]').forEach(b => {
+          b.classList.toggle('subtab-active-theme', (b.getAttribute('data-filter') || 'all') === activeEventFilter);
+        });
+        renderEventsTab();
+        break;
+      case 'event-open':
+        if (id) openEventDrawer(id);
+        break;
+      case 'event-close':
+        closeEventDrawer();
+        break;
+      case 'event-create':
+        promptCreateEvent();
+        break;
+      case 'event-register':
+        if (activeEventId) {
+          applyServerOperation('JOIN_EVENT', { eventId: activeEventId }).then(r => {
+            if (r && r.ok) { renderEventsTab(); openEventDrawer(activeEventId); showToast('Đã đăng ký tham gia sự kiện!', 'success'); }
+          });
+        }
+        break;
+      case 'event-unregister':
+        if (activeEventId) {
+          applyServerOperation('LEAVE_EVENT', { eventId: activeEventId }).then(r => {
+            if (r && r.ok) { renderEventsTab(); openEventDrawer(activeEventId); showToast('Đã hủy đăng ký sự kiện.', 'info'); }
+          });
+        }
+        break;
+      case 'event-add-member': {
+        const memSel = document.getElementById('eventAddMember');
+        const roleInp = document.getElementById('eventAddRole');
+        const mid = memSel ? memSel.value : '';
+        if (activeEventId && mid) {
+          applyServerOperation('ADMIN_UPDATE_EVENT_MEMBERS', {
+            eventId: activeEventId,
+            addMemberIds: [mid],
+            role: (roleInp && roleInp.value.trim()) || 'Thành viên'
+          }).then(r => {
+            if (r && r.ok) {
+              if (roleInp) roleInp.value = '';
+              renderEventsTab();
+              openEventDrawer(activeEventId);
+              showToast('Đã thêm thành viên vào sự kiện!', 'success');
+            }
+          });
+        }
+        break;
+      }
+      case 'event-remove-member': {
+        const row = el.closest('[data-member-id]');
+        const mid = row ? row.getAttribute('data-member-id') : '';
+        if (activeEventId && mid) {
+          applyServerOperation('ADMIN_UPDATE_EVENT_MEMBERS', {
+            eventId: activeEventId,
+            removeMemberIds: [mid]
+          }).then(r => {
+            if (r && r.ok) { renderEventsTab(); openEventDrawer(activeEventId); showToast('Đã xóa thành viên khỏi sự kiện.', 'info'); }
+          });
+        }
+        break;
+      }
+      case 'event-save-attendance':
+        saveEventAttendanceFromDrawer();
+        break;
+      case 'event-finish':
+        confirmFinishEventFromDrawer();
+        break;
       case 'mnav-tab': {
         const t = el.getAttribute('data-tab');
         if (t) switchTab(t);
@@ -7914,7 +8405,8 @@ function initApp() {
     fundTxModal: closeFundTxModal,
     fundReceiptModal: closeFundReceiptModal,
     fundReminderModal: closeFundReminderModal,
-    fundBankPayModal: closeFundBankPayModal
+    fundBankPayModal: closeFundBankPayModal,
+    eventDrawerModal: closeEventDrawer
   };
 
   Object.keys(modalCloseMap).forEach(id => {

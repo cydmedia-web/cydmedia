@@ -18,7 +18,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
 
-  <link rel="stylesheet" href="./style.css" />
+  <link rel="stylesheet" href="./style.css?v=13" />
   <link rel="stylesheet" href="./tw.css" />
 </head>
 <body class="min-h-screen bg-slate-50 text-slate-900 font-sans antialiased">
@@ -54,6 +54,11 @@
             <button onclick="switchTab('rules')" id="tab-btn-rules" class="tab-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-semibold text-slate-600 hover:bg-slate-100/80 transition cursor-pointer">
               <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
               <span data-ui-label="tabRules" class="truncate">Quy chế</span>
+            </button>
+
+            <button onclick="switchTab('events')" id="tab-btn-events" class="tab-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-semibold text-slate-600 hover:bg-slate-100/80 transition cursor-pointer">
+              <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
+              <span class="truncate">Sự kiện</span>
             </button>
           </div>
         </div>
@@ -1115,6 +1120,31 @@
           </div>
         </section>
 
+        <!-- ==================== TAB 9: SỰ KIỆN & LỊCH HOẠT ĐỘNG ==================== -->
+        <section id="tab-events" class="tab-panel hidden space-y-4 animate-fade-in">
+          <div class="theme-gradient rounded-2xl p-4 sm:p-5 text-white flex flex-wrap items-center justify-between gap-3 shadow-sm">
+            <div>
+              <h2 class="font-bold text-base sm:text-lg">Lịch hoạt động &amp; Sự kiện</h2>
+              <p class="text-xs text-white/85 mt-0.5">Theo dõi deadline, đăng ký tham gia và điểm danh theo từng sự kiện.</p>
+            </div>
+            <button type="button" id="btnCreateEvent" data-act="event-create" class="hidden px-3.5 py-2 rounded-xl bg-white text-slate-900 hover:bg-slate-100 text-xs font-bold transition cursor-pointer shadow-xs">+ Tạo sự kiện</button>
+          </div>
+
+          <div class="pill-tabs-bar pill-tabs-always-label">
+              <button type="button" data-act="event-filter" data-filter="all" class="pill-tab-btn cursor-pointer subtab-active-theme"><span class="pill-tab-label">Tất cả</span></button>
+              <button type="button" data-act="event-filter" data-filter="short" class="pill-tab-btn cursor-pointer"><span class="pill-tab-label">Ngắn hạn</span></button>
+              <button type="button" data-act="event-filter" data-filter="long" class="pill-tab-btn cursor-pointer"><span class="pill-tab-label">Dài hạn</span></button>
+              <button type="button" data-act="event-filter" data-filter="done" class="pill-tab-btn cursor-pointer"><span class="pill-tab-label">Đã kết thúc</span></button>
+          </div>
+
+          <div class="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-xs space-y-2">
+            <h3 class="text-sm font-bold text-slate-900">Deadline sắp tới</h3>
+            <div id="eventsUpcomingDeadlines" class="space-y-2 ev-list" data-empty="Chưa có deadline nào."></div>
+          </div>
+
+          <div id="eventsList" class="grid grid-cols-1 md:grid-cols-2 gap-3 ev-list" data-empty="Chưa có sự kiện nào."></div>
+        </section>
+
         <!-- ==================== TAB 7: CÀI ĐẶT HỆ THỐNG ==================== -->
         <section id="tab-settings" class="tab-panel hidden space-y-5 animate-fade-in">
           <div class="settings-subtabs-bar glass-panel rounded-2xl p-1.5 border border-slate-200/80 shadow-xs">
@@ -1684,6 +1714,169 @@
     </div>
   </div>
 
+  <!-- ==================== SLIDE-OVER DRAWER: CHI TIẾT SỰ KIỆN ==================== -->
+  <div id="eventDrawerModal" data-app-layer class="fixed inset-0 z-[70] hidden justify-end bg-slate-900/50 backdrop-blur-sm">
+    <div class="bg-white w-full max-w-lg h-full flex flex-col shadow-2xl animate-slide-right" role="dialog" aria-modal="true" aria-labelledby="eventDrawerTitle">
+      <div class="px-5 py-4 border-b border-slate-200 flex items-center justify-between gap-3">
+        <div class="min-w-0">
+          <h3 id="eventDrawerTitle" class="text-base font-extrabold text-slate-900 truncate">Chi tiết sự kiện</h3>
+          <div class="flex flex-wrap gap-1.5 mt-1.5">
+            <span id="eventTypeBadge" class="px-2 py-0.5 rounded-full text-xs font-bold bg-theme-soft text-theme">Ngắn hạn</span>
+            <span id="eventStatusBadge" class="px-2 py-0.5 rounded-full text-xs font-bold bg-slate-100 text-slate-600">Đang mở</span>
+          </div>
+        </div>
+        <button type="button" data-act="event-close" aria-label="Đóng" class="p-1.5 rounded-xl text-slate-400 hover:text-slate-600 hover:bg-slate-100 cursor-pointer shrink-0">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+        </button>
+      </div>
+
+      <div class="flex-1 overflow-y-auto p-5 space-y-5">
+        <input type="hidden" id="eventDrawerId" value="" />
+
+        <div class="space-y-2.5">
+          <p id="eventDescription" class="text-sm text-slate-600 leading-relaxed"></p>
+          <!-- Sự kiện ngắn hạn -->
+          <dl id="eventShortInfo" class="grid grid-cols-2 gap-3 bg-slate-50 p-3.5 rounded-2xl border border-slate-200/80">
+              <div><dt class="text-xs text-slate-500">Ngày diễn ra</dt><dd id="eventDate" class="text-sm font-bold text-slate-800">—</dd></div>
+              <div><dt class="text-xs text-slate-500">Khung giờ</dt><dd id="eventTime" class="text-sm font-bold text-slate-800">—</dd></div>
+              <div><dt class="text-xs text-slate-500">Địa điểm</dt><dd id="eventLocation" class="text-sm font-bold text-slate-800">—</dd></div>
+              <div><dt class="text-xs text-slate-500">Số người đăng ký</dt><dd id="eventCapacity" class="text-sm font-bold text-slate-800">—</dd></div>
+          </dl>
+          <!-- Sự kiện / dự án dài hạn -->
+          <div id="eventLongInfo" class="hidden space-y-3 bg-slate-50 p-3.5 rounded-2xl border border-slate-200/80">
+            <dl class="grid grid-cols-2 gap-3">
+              <div><dt class="text-xs text-slate-500">Bắt đầu</dt><dd id="eventStartDate" class="text-sm font-bold text-slate-800">—</dd></div>
+              <div><dt class="text-xs text-slate-500">Dự kiến kết thúc</dt><dd id="eventEndDate" class="text-sm font-bold text-slate-800">—</dd></div>
+              <div><dt class="text-xs text-slate-500">Phụ trách</dt><dd id="eventLead" class="text-sm font-bold text-slate-800">—</dd></div>
+              <div><dt class="text-xs text-slate-500">Nhân sự</dt><dd id="eventLongCount" class="text-sm font-bold text-slate-800">—</dd></div>
+            </dl>
+            <progress id="eventProgress" class="ev-progress" max="100" value="0" aria-label="Tiến độ dự án"></progress>
+          </div>
+        </div>
+
+        <div class="space-y-2">
+          <h4 class="text-sm font-bold text-slate-900">Mốc deadline</h4>
+          <ol id="eventDeadlineList" class="space-y-2 ev-list ev-timeline" data-empty="Chưa có mốc deadline."></ol>
+        </div>
+
+        <div class="space-y-2">
+          <p id="eventMyStatus" class="text-xs text-slate-500">Bạn chưa đăng ký sự kiện này.</p>
+          <button type="button" id="btnEventRegister" data-act="event-register" class="w-full py-3 rounded-xl btn-theme font-bold text-sm cursor-pointer">Đăng ký tham gia</button>
+          <button type="button" id="btnEventUnregister" data-act="event-unregister" class="hidden w-full py-2.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 font-bold text-sm cursor-pointer">Hủy đăng ký</button>
+        </div>
+
+        <div class="space-y-2">
+          <h4 class="text-sm font-bold text-slate-900">Thành viên &amp; vai trò</h4>
+          <!-- Chỉ BCN/Admin: app.js gỡ class hidden -->
+          <div id="eventManageSection" class="hidden space-y-2 bg-slate-50 p-3.5 rounded-2xl border border-slate-200/80">
+            <label for="eventAddMember" class="block text-xs font-bold text-slate-700">Thành viên</label>
+            <select id="eventAddMember" class="w-full px-3.5 py-2.5 text-sm rounded-xl border border-slate-300 bg-white focus-theme outline-none"></select>
+            <label for="eventAddRole" class="block text-xs font-bold text-slate-700">Vai trò</label>
+            <input id="eventAddRole" type="text" list="eventRoleOptions" placeholder="VD: Quay phim" class="w-full px-3.5 py-2.5 text-sm rounded-xl border border-slate-300 bg-white focus-theme outline-none" />
+            <datalist id="eventRoleOptions">
+              <option value="Trưởng nhóm"></option><option value="Quay phim"></option><option value="Chụp ảnh"></option><option value="Dựng phim"></option><option value="Viết bài"></option><option value="Thiết kế"></option><option value="Hậu cần"></option>
+            </datalist>
+            <button type="button" id="btnEventAddMember" data-act="event-add-member" class="w-full py-2 rounded-xl btn-theme text-xs font-bold cursor-pointer">+ Thêm vào sự kiện</button>
+          </div>
+          <div id="eventParticipantList" class="space-y-2 ev-list" data-empty="Chưa có thành viên tham gia."></div>
+        </div>
+
+        <div id="eventAttendanceSection" class="hidden space-y-2">
+          <h4 class="text-sm font-bold text-slate-900">Điểm danh sự kiện</h4>
+          <div id="eventAttendanceList" class="space-y-2 ev-list" data-empty="Chưa có ai để điểm danh."></div>
+          <button type="button" id="btnEventSaveAttendance" data-act="event-save-attendance" class="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm cursor-pointer">Lưu điểm danh</button>
+        </div>
+
+        <div id="eventFinishSection" class="hidden space-y-2 bg-amber-50 border border-amber-200 p-3.5 rounded-2xl">
+          <h4 class="text-sm font-bold text-amber-900">Kết thúc &amp; cộng điểm</h4>
+          <label for="eventPointCategory" class="block text-xs font-bold text-slate-700">Hạng mục điểm (P)</label>
+          <select id="eventPointCategory" class="w-full px-3.5 py-2.5 text-sm rounded-xl border border-slate-300 bg-white focus-theme outline-none"></select>
+          <label for="eventPointValue" class="block text-xs font-bold text-slate-700">Số điểm mỗi người</label>
+          <input id="eventPointValue" type="number" min="0.5" max="100" step="0.5" class="w-full px-3.5 py-2.5 text-sm rounded-xl border border-slate-300 bg-white focus-theme outline-none" />
+          <p class="text-xs text-amber-800">Kiểm tra điểm danh trước khi kết thúc. Mỗi sự kiện chỉ cộng điểm một lần.</p>
+          <button type="button" id="btnEventFinish" data-act="event-finish" class="w-full py-3 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-bold text-sm cursor-pointer">Kết thúc sự kiện &amp; cộng điểm</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: TẠO SỰ KIỆN MỚI ==================== -->
+  <div id="eventCreateModal" data-app-layer class="fixed inset-0 z-[75] hidden items-center justify-center p-4 bg-slate-900/55 backdrop-blur-sm">
+    <div class="bg-white rounded-3xl max-w-md w-full max-h-[90dvh] flex flex-col shadow-2xl overflow-hidden animate-fade-in" role="dialog" aria-modal="true" aria-labelledby="eventCreateModalTitle">
+      <div class="px-5 py-4 border-b border-slate-200 flex items-center justify-between gap-3">
+        <div>
+          <h3 id="eventCreateModalTitle" class="text-base font-extrabold text-slate-900">Tạo sự kiện mới</h3>
+          <p class="text-xs text-slate-500 mt-0.5">Thiết lập lịch hoạt động cho CLB CYD Media.</p>
+        </div>
+        <button type="button" onclick="closeEventCreateModal()" aria-label="Đóng" class="p-1.5 rounded-xl text-slate-400 hover:text-slate-600 hover:bg-slate-100 cursor-pointer">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+        </button>
+      </div>
+
+      <form id="eventCreateForm" onsubmit="handleEventCreateSubmit(event)" class="p-5 overflow-y-auto space-y-3.5">
+        <div>
+          <label for="evCreateTitle" class="block text-xs font-bold text-slate-700 mb-1">Tên sự kiện <span class="text-rose-500">*</span></label>
+          <input id="evCreateTitle" type="text" required placeholder="VD: Quay phim Lễ Khai giảng..." class="w-full px-3.5 py-2.5 text-sm rounded-xl border border-slate-300 bg-white focus-theme outline-none" />
+        </div>
+
+        <div>
+          <label for="evCreateType" class="block text-xs font-bold text-slate-700 mb-1">Loại sự kiện</label>
+          <select id="evCreateType" onchange="toggleEventCreateTypeFields()" class="w-full px-3.5 py-2.5 text-sm rounded-xl border border-slate-300 bg-white focus-theme outline-none">
+            <option value="short">Ngắn hạn (1 ngày / buổi)</option>
+            <option value="long">Dài hạn (dự án nhiều ngày)</option>
+          </select>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label for="evCreateStartDate" class="block text-xs font-bold text-slate-700 mb-1">Ngày bắt đầu <span class="text-rose-500">*</span></label>
+            <input id="evCreateStartDate" type="date" required class="w-full px-3.5 py-2.5 text-sm rounded-xl border border-slate-300 bg-white focus-theme outline-none" />
+          </div>
+          <div id="evCreateEndDateWrap" class="hidden">
+            <label for="evCreateEndDate" class="block text-xs font-bold text-slate-700 mb-1">Ngày kết thúc <span class="text-rose-500">*</span></label>
+            <input id="evCreateEndDate" type="date" class="w-full px-3.5 py-2.5 text-sm rounded-xl border border-slate-300 bg-white focus-theme outline-none" />
+          </div>
+        </div>
+
+        <div>
+          <label for="evCreateLocation" class="block text-xs font-bold text-slate-700 mb-1">Địa điểm <span class="font-normal text-slate-400">(tùy chọn)</span></label>
+          <input id="evCreateLocation" type="text" placeholder="VD: Hội trường A, Sân trường..." class="w-full px-3.5 py-2.5 text-sm rounded-xl border border-slate-300 bg-white focus-theme outline-none" />
+        </div>
+
+        <div>
+          <label for="evCreateDescription" class="block text-xs font-bold text-slate-700 mb-1">Mô tả ngắn <span class="font-normal text-slate-400">(tùy chọn)</span></label>
+          <textarea id="evCreateDescription" rows="2" placeholder="Ghi chú yêu cầu trang phục, thiết bị..." class="w-full px-3.5 py-2.5 text-sm rounded-xl border border-slate-300 bg-white focus-theme outline-none"></textarea>
+        </div>
+
+        <div class="flex items-center justify-end gap-2 pt-1">
+          <button type="button" onclick="closeEventCreateModal()" class="px-4 py-2.5 rounded-xl border border-slate-200 text-xs font-bold text-slate-700 hover:bg-slate-50 cursor-pointer">Hủy</button>
+          <button type="submit" id="btnSubmitCreateEvent" class="px-5 py-2.5 rounded-xl btn-theme text-xs sm:text-sm font-bold cursor-pointer shadow-xs">+ Tạo sự kiện</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Mẫu dòng cho app.js (clone, gán data-member-id; không chứa ID) -->
+  <template id="tplEventParticipant">
+    <div class="ev-row" data-member-id="">
+      <div class="min-w-0"><div class="text-sm font-bold text-slate-800 truncate" data-field="name"></div><div class="text-xs text-slate-500" data-field="role"></div></div>
+      <button type="button" data-act="event-remove-member" class="hidden px-3 py-1.5 rounded-xl bg-rose-50 text-rose-700 text-xs font-bold cursor-pointer shrink-0">Xóa</button>
+    </div>
+  </template>
+  <template id="tplEventAttendance">
+    <div class="ev-row ev-att-row" data-member-id="">
+      <div class="text-sm font-bold text-slate-800 truncate" data-field="name"></div>
+      <div class="ev-att-controls">
+        <select data-field="status" aria-label="Trạng thái điểm danh" class="px-3 py-2 text-sm rounded-xl border border-slate-300 bg-white focus-theme outline-none">
+          <option value="ontime">Đúng giờ</option><option value="late">Trễ</option><option value="absent">Vắng</option>
+        </select>
+        <select data-field="excused" aria-label="Có phép hoặc không phép" class="px-3 py-2 text-sm rounded-xl border border-slate-300 bg-white focus-theme outline-none">
+          <option value="no">Không phép</option><option value="yes">Có phép</option>
+        </select>
+      </div>
+    </div>
+  </template>
+
   <!-- ==================== MODAL: TẠO / SỬA TÀI KHOẢN PHỤ ==================== -->
   <div id="accountFormModal" data-app-layer class="fixed inset-0 z-[70] hidden items-center justify-center p-4 bg-slate-900/50 backdrop-blur-sm">
     <div class="bg-white rounded-3xl max-w-md w-full max-h-[90dvh] flex flex-col shadow-2xl overflow-hidden animate-fade-in">
@@ -1736,6 +1929,7 @@
             <label class="flex items-center gap-2.5 cursor-pointer"><input type="checkbox" id="perm_manageSettings" class="w-4 h-4 rounded" /> <span>(7) Cài đặt giao diện, danh mục & quy chế</span></label>
             <label class="flex items-center gap-2.5 cursor-pointer"><input type="checkbox" id="perm_manageAccounts" class="w-4 h-4 rounded" /> <span>(8) Quản lý tài khoản dưới quyền</span></label>
             <label class="flex items-center gap-2.5 cursor-pointer"><input type="checkbox" id="perm_manageFund" class="w-4 h-4 rounded" /> <span>(9) Quản lý quỹ CLB / Thủ quỹ (Thu – Chi &amp; cài STK)</span></label>
+            <label class="flex items-center gap-2.5 cursor-pointer"><input type="checkbox" id="perm_manageEvents" class="w-4 h-4 rounded" /> <span>(10) Quản lý lịch hoạt động &amp; Sự kiện</span></label>
           </div>
         </div>
         <div class="flex items-center justify-end gap-2 pt-2">
@@ -2029,6 +2223,11 @@
       <form id="fundTxForm" onsubmit="submitFundTxForm(event)" class="p-5 overflow-y-auto space-y-4">
         <input type="hidden" id="fundTxEditId" value="" />
         <input type="hidden" id="fundTxType" value="in" />
+
+        <div class="grid grid-cols-2 gap-2">
+          <button type="button" id="fundTypeBtnIn" onclick="setFundTxType('in')" class="fund-type-btn py-2.5 px-3 rounded-xl border-2 text-xs sm:text-sm font-bold cursor-pointer">+ Khoản Thu</button>
+          <button type="button" id="fundTypeBtnOut" onclick="setFundTxType('out')" class="fund-type-btn py-2.5 px-3 rounded-xl border-2 text-xs sm:text-sm font-bold cursor-pointer">− Khoản Chi</button>
+        </div>
 
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
