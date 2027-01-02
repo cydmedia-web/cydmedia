@@ -7884,6 +7884,8 @@ function openEventDrawer(eventId) {
 
   // Khu vực quản lý BCN/Admin
   const canMgr = canManageEvents();
+  const isAdmin = isSuperAdmin();
+  toggleEl('eventDangerSection', isAdmin);
   toggleEl('eventManageSection', canMgr);
   toggleEl('eventAttendanceSection', canMgr || hasPerm('attendance'));
   toggleEl('eventFinishSection', canMgr && ev.status !== 'completed');
@@ -7996,6 +7998,32 @@ function confirmFinishEventFromDrawer() {
         renderLogs();
         openEventDrawer(activeEventId);
         showToast(`Đã kết thúc sự kiện & cộng điểm cho ${(res.json && res.json.awardedCount) || 0} TV!`, 'success');
+      }
+    }
+  );
+}
+
+function confirmPurgeEventFromDrawer() {
+  if (!isSuperAdmin() || !activeEventId) {
+    showToast('Chỉ tài khoản Admin mới có quyền xóa vĩnh viễn sự kiện.', 'error');
+    return;
+  }
+  const ev = (appState.events || []).find(x => x.id === activeEventId);
+  if (!ev) return;
+  const cnt = Array.isArray(ev.participants) ? ev.participants.length : 0;
+
+  openConfirmModal(
+    'Xóa vĩnh viễn sự kiện?',
+    `Xóa "${ev.title}" (${cnt} người đăng ký). Thao tác này không thể hoàn tác.`,
+    async () => {
+      const deletedEvent = { ...ev, deletedAt: new Date().toISOString() };
+      const res = await applyServerOperation('SAVE_EVENT', { event: deletedEvent });
+      if (res && res.ok) {
+        appState.events = (appState.events || []).filter(x => x.id !== ev.id);
+        activeEventId = '';
+        closeEventDrawer();
+        renderEventsTab();
+        showToast('Đã xóa vĩnh viễn sự kiện!', 'success');
       }
     }
   );
@@ -8258,6 +8286,9 @@ function setupDelegatedAppEvents() {
         break;
       case 'event-finish':
         confirmFinishEventFromDrawer();
+        break;
+      case 'event-purge':
+        confirmPurgeEventFromDrawer();
         break;
       case 'mnav-tab': {
         const t = el.getAttribute('data-tab');
