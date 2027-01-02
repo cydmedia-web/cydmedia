@@ -550,7 +550,7 @@ function loadState() {
 function updateGlobalUndoRedoUI() {
   const btnUndo = document.getElementById('btnGlobalUndo');
   const btnRedo = document.getElementById('btnGlobalRedo');
-  const canEdit = ['addP', 'addR', 'addD', 'manageMembers', 'deleteLogs', 'attendance', 'manageFund'].some(k => hasPerm(k));
+  const canEdit = ['addP', 'addR', 'addD', 'manageMembers', 'deleteLogs', 'attendance', 'manageFund', 'manageEvents'].some(k => hasPerm(k));
   const row = document.getElementById('toolsUndoRedoRow');
   if (row) row.classList.toggle('hidden', !canEdit);
   [btnUndo, btnRedo].forEach(b => {
@@ -577,6 +577,7 @@ function refreshAfterUndoRedo() {
   renderLogs();
   if (appState.activeTab === 'members') renderMembersTab();
   if (appState.activeTab === 'fund') renderFundTab();
+  if (appState.activeTab === 'events') renderEventsTab();
 }
 
 // Hoàn tác đúng thao tác của chính phiên hiện tại (không khôi phục snapshot của người khác)
@@ -634,6 +635,18 @@ async function performGlobalUndo() {
       mySessionOpRedoStack.push({ type: 'DELETE_FUND_TX', txId: lastOp.txId });
       showToast('↶ Đã khôi phục phiếu quỹ vừa xóa!', 'info');
     }
+  } else if (lastOp.type === 'CREATE_EVENT' && lastOp.event) {
+    const deletedEvent = { ...lastOp.event, deletedAt: new Date().toISOString() };
+    const res = await applyServerOperation('SAVE_EVENT', { event: deletedEvent });
+    if (res && res.ok) {
+      appState.events = (appState.events || []).filter(x => x.id !== lastOp.event.id);
+      if (activeEventId === lastOp.event.id) {
+        activeEventId = '';
+        closeEventDrawer();
+      }
+      mySessionOpRedoStack.push({ type: 'CREATE_EVENT', event: lastOp.event });
+      showToast('↶ Đã hoàn tác tạo sự kiện!', 'info');
+    }
   }
   updateGlobalUndoRedoUI();
   refreshAfterUndoRedo();
@@ -689,6 +702,14 @@ async function performGlobalRedo() {
     if (res && res.ok) {
       mySessionOpUndoStack.push({ type: 'DELETE_FUND_TX', txId: op.txId });
       showToast('↷ Đã làm lại xóa phiếu quỹ!', 'info');
+    }
+  } else if (op.type === 'CREATE_EVENT' && op.event) {
+    const restoredEvent = { ...op.event };
+    delete restoredEvent.deletedAt;
+    const res = await applyServerOperation('SAVE_EVENT', { event: restoredEvent });
+    if (res && res.ok) {
+      mySessionOpUndoStack.push({ type: 'CREATE_EVENT', event: restoredEvent });
+      showToast('↷ Đã khôi phục sự kiện vừa hoàn tác!', 'info');
     }
   }
   updateGlobalUndoRedoUI();
@@ -1991,6 +2012,9 @@ function getMobileNavLayoutForUser() {
   if (!layout.bar.includes('events') && !layout.sheet.includes('events')) {
     layout.sheet = ['events', ...layout.sheet];
   }
+  if (!layout.bar.includes('logs') && !layout.sheet.includes('logs')) {
+    layout.sheet = ['logs', ...layout.sheet];
+  }
   if (appState.currentUser && !canViewFund()) layout.sheet = ['dues', ...layout.sheet];
   return layout;
 }
@@ -2007,20 +2031,20 @@ function getBaseMobileNavLayout() {
   if (isSuperAdmin()) {
     return {
       bar: ['ranking', 'scoring', 'attendance', 'fund', 'more'],
-      sheet: ['logs', 'rules', 'members', 'settings', 'profile', 'pwa']
+      sheet: ['events', 'logs', 'rules', 'members', 'settings', 'profile', 'pwa']
     };
   }
 
   // 2. Thủ quỹ thuần (chỉ có manageFund, không có quyền BCN khác):
-  // Thông tin chung > Nhật ký > Quỹ Media > Tài khoản > Menu
+  // Thông tin chung > Sự kiện > Quỹ Media > Tài khoản > Menu
   if (showFund && !hasOtherBcnPerms) {
     return {
-      bar: ['ranking', 'logs', 'fund', 'profile', 'more'],
-      sheet: ['rules', 'changepwd', 'pwa']
+      bar: ['ranking', 'events', 'fund', 'profile', 'more'],
+      sheet: ['logs', 'rules', 'changepwd', 'pwa']
     };
   }
 
-  // 3. CTV BCN: Thông tin chung > Nhật ký > [ưu tiên: Nhập điểm > Quỹ Media (nếu có) > Điểm danh > Quản lý TV (nếu có thủ quỹ thì chèn vào menu)] > Menu
+  // 3. CTV BCN: Thông tin chung > Sự kiện > [ưu tiên: Nhập điểm > Quỹ Media (nếu có) > Điểm danh > Quản lý TV] > Menu
   if (hasOtherBcnPerms) {
     const bcnPriority = [];
     if (showScoring) bcnPriority.push('scoring');
@@ -2029,7 +2053,7 @@ function getBaseMobileNavLayout() {
     if (showMembers) bcnPriority.push('members');
     if (showSettings) bcnPriority.push('settings');
 
-    const bar = ['ranking', 'logs'];
+    const bar = ['ranking', 'events'];
     const overflow = [];
     bcnPriority.forEach(k => {
       if (bar.length < 4) bar.push(k);
@@ -2040,17 +2064,17 @@ function getBaseMobileNavLayout() {
     if (bar.length < 4) bar.push('profile');
     bar.push('more');
 
-    const sheet = [...overflow];
+    const sheet = ['logs', ...overflow];
     if (!bar.includes('rules')) sheet.push('rules');
     if (!bar.includes('profile')) sheet.push('profile');
     sheet.push('pwa');
     return { bar, sheet };
   }
 
-  // 4. Thành viên thường: Thông tin chung > Nhật ký > Quy chế > Tài khoản > Menu
+  // 4. Thành viên thường: Thông tin chung > Sự kiện > Quy chế > Tài khoản > Menu
   return {
-    bar: ['ranking', 'logs', 'rules', 'profile', 'more'],
-    sheet: ['changepwd', 'pwa']
+    bar: ['ranking', 'events', 'rules', 'profile', 'more'],
+    sheet: ['logs', 'changepwd', 'pwa']
   };
 }
 
@@ -7808,25 +7832,27 @@ async function handleEventCreateSubmit(e) {
     return;
   }
 
-  const res = await applyServerOperation('SAVE_EVENT', {
-    event: {
-      id: 'ev_' + Date.now(),
-      title,
-      type,
-      startDate,
-      endDate,
-      location,
-      description,
-      status: 'open',
-      milestones: [],
-      rewardPoints: { enabled: true, group: 'P', code: 'E', points: 2 },
-      participants: []
-    }
-  });
+  const newEventObj = {
+    id: 'ev_' + Date.now(),
+    title,
+    type,
+    startDate,
+    endDate,
+    location,
+    description,
+    status: 'open',
+    milestones: [],
+    rewardPoints: { enabled: true, group: 'P', code: 'E', points: 2 },
+    participants: []
+  };
+  const res = await applyServerOperation('SAVE_EVENT', { event: newEventObj });
   if (res && res.ok) {
+    pushUndoOp({ type: 'CREATE_EVENT', event: newEventObj });
+    if (mySessionOpUndoStack.length > 20) mySessionOpUndoStack.shift();
+    updateGlobalUndoRedoUI();
     closeEventCreateModal();
     renderEventsTab();
-    showToast('Đã tạo sự kiện mới!', 'success');
+    showToast('Đã tạo sự kiện mới!', 'success', { showUndo: true });
   }
 }
 
@@ -7878,9 +7904,19 @@ function openEventDrawer(eventId) {
   // Trạng thái đăng ký của tôi
   const linked = findLinkedMemberForUser(appState.currentUser);
   const joined = Boolean(linked && parts.some(p => p.memberId === linked.id));
-  document.getElementById('eventMyStatus').textContent = joined ? 'Bạn đã đăng ký sự kiện này.' : 'Bạn chưa đăng ký sự kiện này.';
+  const todayLocal = getLocalDateString();
+  const isEventStarted = Boolean(ev.startDate && todayLocal >= ev.startDate);
+  const canSelfUnregister = joined && ev.status === 'open' && (!isEventStarted || isSuperAdmin());
+  const statusTextEl = document.getElementById('eventMyStatus');
+  if (statusTextEl) {
+    if (joined && ev.status === 'open' && isEventStarted && !isSuperAdmin()) {
+      statusTextEl.textContent = 'Sự kiện đã bắt đầu — liên hệ Admin nếu cần hủy đăng ký.';
+    } else {
+      statusTextEl.textContent = joined ? 'Bạn đã đăng ký sự kiện này.' : 'Bạn chưa đăng ký sự kiện này.';
+    }
+  }
   toggleEl('btnEventRegister', !joined && ev.status === 'open');
-  toggleEl('btnEventUnregister', joined && ev.status === 'open');
+  toggleEl('btnEventUnregister', canSelfUnregister);
 
   // Khu vực quản lý BCN/Admin
   const canMgr = canManageEvents();
@@ -8243,6 +8279,12 @@ function setupDelegatedAppEvents() {
         break;
       case 'event-unregister':
         if (activeEventId) {
+          const evUnreg = (appState.events || []).find(x => x.id === activeEventId);
+          const isStartedUnreg = Boolean(evUnreg && evUnreg.startDate && getLocalDateString() >= evUnreg.startDate);
+          if (isStartedUnreg && !isSuperAdmin()) {
+            showToast('Sự kiện đã bắt đầu (từ 00:00 ngày diễn ra). Chỉ Admin hoặc Super Admin mới có thể hủy.', 'error');
+            break;
+          }
           applyServerOperation('LEAVE_EVENT', { eventId: activeEventId }).then(r => {
             if (r && r.ok) { renderEventsTab(); openEventDrawer(activeEventId); showToast('Đã hủy đăng ký sự kiện.', 'info'); }
           });
