@@ -653,9 +653,9 @@ async function performGlobalUndo() {
     delete restoredEvent.deletedAt;
     const res = await applyServerOperation('SAVE_EVENT', { event: restoredEvent });
     if (res && res.ok) {
-      const list = (appState.events || []).filter(x => x.id !== restoredEvent.id);
-      list.unshift(restoredEvent);
-      appState.events = list;
+      const list = (appState.events || []).filter(x => x.id !== restoredEvent.id && !x.deletedAt);
+      list.push(restoredEvent);
+      appState.events = sortEventsList(list);
       saveState(true, false);
       mySessionOpRedoStack.push({ type: 'PURGE_EVENT', event: lastOp.event });
       showToast('↶ Đã khôi phục sự kiện vừa xóa!', 'info');
@@ -722,8 +722,8 @@ async function performGlobalRedo() {
     const res = await applyServerOperation('SAVE_EVENT', { event: restoredEvent });
     if (res && res.ok) {
       const list = (appState.events || []).filter(x => x.id !== restoredEvent.id && !x.deletedAt);
-      list.unshift(restoredEvent);
-      appState.events = list;
+      list.push(restoredEvent);
+      appState.events = sortEventsList(list);
       saveState(true, false);
       mySessionOpUndoStack.push({ type: 'CREATE_EVENT', event: restoredEvent });
       showToast('↷ Đã khôi phục sự kiện vừa hoàn tác!', 'info');
@@ -7744,6 +7744,41 @@ function closeFundReminderModal() {
 let activeEventFilter = 'all';
 let activeEventId = '';
 
+function formatEventTitleWithDate(dateStr, rawTitle) {
+  const cleanTitle = String(rawTitle || '').trim();
+  if (!cleanTitle) return '';
+  if (/^\d{8}\s*-\s*/.test(cleanTitle)) return cleanTitle;
+  const digits = String(dateStr || '').replace(/-/g, '').trim();
+  if (digits.length === 8) return `${digits} - ${cleanTitle}`;
+  return cleanTitle;
+}
+
+function resetEventFilters() {
+  const s = document.getElementById('eventSearchInput');
+  const m = document.getElementById('eventMonthFilter');
+  const o = document.getElementById('eventSortOrder');
+  if (s) s.value = '';
+  if (m) m.value = '';
+  if (o) o.value = 'asc';
+  renderEventsTab();
+}
+
+function sortEventsList(list) {
+  const sortOrder = (document.getElementById('eventSortOrder') && document.getElementById('eventSortOrder').value) || 'asc';
+  const arr = [...list];
+  if (sortOrder === 'desc') {
+    arr.sort((a, b) => String(b.startDate || '').localeCompare(String(a.startDate || '')) || String(b.id || '').localeCompare(String(a.id || '')));
+  } else if (sortOrder === 'name_asc') {
+    arr.sort((a, b) => String(a.title || '').localeCompare(String(b.title || ''), 'vi'));
+  } else if (sortOrder === 'name_desc') {
+    arr.sort((a, b) => String(b.title || '').localeCompare(String(a.title || ''), 'vi'));
+  } else {
+    // Default: Cũ → Mới (giữ đúng thứ tự thời gian, khi undo không bị nhảy lên đầu)
+    arr.sort((a, b) => String(a.startDate || '').localeCompare(String(b.startDate || '')) || String(a.id || '').localeCompare(String(b.id || '')));
+  }
+  return arr;
+}
+
 function canManageEvents() {
   return hasPerm('manageEvents');
 }
@@ -7778,13 +7813,25 @@ function renderEventsTab() {
     `).join('');
   }
 
-  // Danh sách theo bộ lọc
-  const filtered = all.filter(ev => {
-    if (activeEventFilter === 'short') return ev.type === 'short' && ev.status !== 'completed';
-    if (activeEventFilter === 'long') return ev.type === 'long' && ev.status !== 'completed';
-    if (activeEventFilter === 'done') return ev.status === 'completed' || ev.status === 'cancelled';
+  // Danh sách theo bộ lọc (trạng thái + tên + thời gian + sắp xếp)
+  const qEv = (document.getElementById('eventSearchInput') ? document.getElementById('eventSearchInput').value : '').trim().toLowerCase();
+  const fMonthEv = document.getElementById('eventMonthFilter') ? document.getElementById('eventMonthFilter').value : '';
+  const fSortEv = (document.getElementById('eventSortOrder') && document.getElementById('eventSortOrder').value) || 'asc';
+  toggleEl('btnResetEventFilters', Boolean(qEv || fMonthEv || fSortEv !== 'asc'));
+
+  const filteredRaw = all.filter(ev => {
+    if (activeEventFilter === 'short' && !(ev.type === 'short' && ev.status !== 'completed')) return false;
+    if (activeEventFilter === 'long' && !(ev.type === 'long' && ev.status !== 'completed')) return false;
+    if (activeEventFilter === 'done' && !(ev.status === 'completed' || ev.status === 'cancelled')) return false;
+    if (qEv && !`${ev.title || ''} ${ev.location || ''} ${ev.description || ''}`.toLowerCase().includes(qEv)) return false;
+    if (fMonthEv) {
+      const mStart = String(ev.startDate || '').slice(0, 7);
+      const mEnd = String(ev.endDate || ev.startDate || '').slice(0, 7);
+      if (mStart !== fMonthEv && mEnd !== fMonthEv) return false;
+    }
     return true;
   });
+  const filtered = sortEventsList(filteredRaw);
 
   const listEl = document.getElementById('eventsList');
   if (listEl) {
@@ -7833,6 +7880,7 @@ function promptCreateEvent() {
   document.getElementById('evCreateEndDate').value = today;
   document.getElementById('evCreateLocation').value = '';
   document.getElementById('evCreateDescription').value = '';
+  if (document.getElementById('evCreateMediaUrl')) document.getElementById('evCreateMediaUrl').value = '';
   toggleEventCreateTypeFields();
   modal.classList.remove('hidden');
   modal.classList.add('flex');
@@ -7849,18 +7897,20 @@ function closeEventCreateModal() {
 async function handleEventCreateSubmit(e) {
   e.preventDefault();
   if (!canManageEvents()) { showToast('Bạn không có quyền tạo sự kiện.', 'error'); return; }
-  const title = document.getElementById('evCreateTitle').value.trim();
+  const rawTitle = document.getElementById('evCreateTitle').value.trim();
   const type = document.getElementById('evCreateType').value === 'long' ? 'long' : 'short';
   const startDate = document.getElementById('evCreateStartDate').value || getLocalDateString();
   const endDate = type === 'long' ? (document.getElementById('evCreateEndDate').value || startDate) : startDate;
   const location = document.getElementById('evCreateLocation').value.trim();
   const description = document.getElementById('evCreateDescription').value.trim();
+  const mediaUrl = document.getElementById('evCreateMediaUrl') ? document.getElementById('evCreateMediaUrl').value.trim() : '';
 
-  if (!title) return;
+  if (!rawTitle) return;
   if (type === 'long' && endDate < startDate) {
     showToast('Ngày kết thúc không được nhỏ hơn ngày bắt đầu.', 'error');
     return;
   }
+  const title = formatEventTitleWithDate(startDate, rawTitle);
 
   const newEventObj = {
     id: 'ev_' + Date.now(),
@@ -7870,6 +7920,7 @@ async function handleEventCreateSubmit(e) {
     endDate,
     location,
     description,
+    mediaUrl,
     status: 'open',
     milestones: [],
     rewardPoints: { enabled: true, group: 'P', code: 'E', points: 2 },
@@ -7930,6 +7981,26 @@ function openEventDrawer(eventId) {
     const overdue = !m.done && m.date && m.date < today;
     return `<li class="${overdue ? 'ev-overdue' : ''}">${escapeHtml(m.title || 'Mốc')} — <strong>${escapeHtml(formatDateVN(m.date))}</strong> ${m.done ? '✓' : ''}</li>`;
   }).join('');
+
+  // Kho phương tiện (chỉ Super Admin / Admin được thêm & chỉnh sửa)
+  const safeMediaUrl = sanitizeSafeUrl(ev.mediaUrl || '');
+  const mediaLinkBtn = document.getElementById('eventMediaLinkBtn');
+  const mediaEmptyText = document.getElementById('eventMediaEmptyText');
+  if (mediaLinkBtn && mediaEmptyText) {
+    if (safeMediaUrl && /^https?:\/\//i.test(safeMediaUrl)) {
+      mediaLinkBtn.href = safeMediaUrl;
+      mediaLinkBtn.classList.remove('hidden');
+      mediaEmptyText.classList.add('hidden');
+    } else {
+      mediaLinkBtn.href = '#';
+      mediaLinkBtn.classList.add('hidden');
+      mediaEmptyText.classList.remove('hidden');
+    }
+  }
+  const canEditMedia = isSuperAdmin();
+  toggleEl('eventMediaEditBox', canEditMedia);
+  const mediaInp = document.getElementById('eventMediaUrlInput');
+  if (mediaInp) mediaInp.value = ev.mediaUrl || '';
 
   // Trạng thái đăng ký của tôi
   const linked = findLinkedMemberForUser(appState.currentUser);
@@ -8366,6 +8437,30 @@ function setupDelegatedAppEvents() {
         break;
       case 'event-purge':
         confirmPurgeEventFromDrawer();
+        break;
+      case 'event-save-media':
+        if (isSuperAdmin() && activeEventId) {
+          const evM = (appState.events || []).find(x => x.id === activeEventId);
+          const inpM = document.getElementById('eventMediaUrlInput');
+          if (!evM || !inpM) break;
+          const nextUrl = inpM.value.trim();
+          if (nextUrl && !/^https?:\/\//i.test(nextUrl)) {
+            showToast('Link Kho phương tiện phải bắt đầu bằng http:// hoặc https://', 'error');
+            break;
+          }
+          const updatedEv = { ...evM, mediaUrl: nextUrl };
+          applyServerOperation('SAVE_EVENT', { event: updatedEv }).then(r => {
+            if (r && r.ok) {
+              const idx = (appState.events || []).findIndex(x => x.id === activeEventId);
+              if (idx >= 0) appState.events[idx] = updatedEv;
+              saveState(true, false);
+              openEventDrawer(activeEventId);
+              showToast('Đã lưu link Kho phương tiện!', 'success');
+            }
+          });
+        } else {
+          showToast('Chỉ Admin hoặc Super Admin mới có quyền chỉnh sửa link Kho phương tiện.', 'error');
+        }
         break;
       case 'mnav-tab': {
         const t = el.getAttribute('data-tab');
