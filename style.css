@@ -1371,3 +1371,24 @@ html.dark .ev-progress { accent-color: var(--primary-on-dark); }
   .ev-att-controls { width: 100%; }
   .ev-att-controls > select { flex: 1; min-width: 0; }
 }
+
+/* ==================== V13.8: EVENT FILTER TOOLBAR ALIGNMENT ==================== */
+.ev-toolbar-ctl {
+  height: 40px;
+  min-height: 40px !important;
+  padding: 0 10px;
+  font-size: 13px;
+  line-height: 1;
+}
+#eventSearchInput.ev-toolbar-ctl {
+  padding-left: 36px;
+  padding-right: 10px;
+}
+.ev-month-ctl { width: 132px; }
+.ev-sort-ctl { width: 112px; }
+@media (max-width: 639px) {
+  .ev-toolbar-ctl { font-size: 12px !important; padding: 0 6px; }
+  #eventSearchInput.ev-toolbar-ctl { padding-left: 32px; padding-right: 6px; min-width: 0; }
+  .ev-month-ctl { width: 96px; }
+  .ev-sort-ctl { width: 84px; }
+}

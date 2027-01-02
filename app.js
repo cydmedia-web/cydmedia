@@ -7937,6 +7937,101 @@ async function handleEventCreateSubmit(e) {
   }
 }
 
+
+function toggleEventEditTypeFields() {
+  const typeEl = document.getElementById('evEditType');
+  const endWrap = document.getElementById('evEditEndDateWrap');
+  const isLong = typeEl && typeEl.value === 'long';
+  if (endWrap) endWrap.classList.toggle('hidden', !isLong);
+}
+
+function openEventEditModal() {
+  if (!canManageEvents() || !activeEventId) {
+    showToast('Bạn không có quyền chỉnh sửa sự kiện.', 'error');
+    return;
+  }
+  const ev = (appState.events || []).find(x => x.id === activeEventId);
+  if (!ev) return;
+  document.getElementById('evEditId').value = ev.id;
+  document.getElementById('evEditTitle').value = ev.title || '';
+  document.getElementById('evEditType').value = ev.type === 'long' ? 'long' : 'short';
+  document.getElementById('evEditStatus').value = ev.status || 'open';
+  document.getElementById('evEditStartDate').value = ev.startDate || getLocalDateString();
+  document.getElementById('evEditEndDate').value = ev.endDate || ev.startDate || getLocalDateString();
+  document.getElementById('evEditLocation').value = ev.location || '';
+  document.getElementById('evEditDescription').value = ev.description || '';
+  const mediaWrap = document.getElementById('evEditMediaWrap');
+  const mediaInp = document.getElementById('evEditMediaUrl');
+  if (mediaWrap) mediaWrap.classList.toggle('hidden', !isSuperAdmin());
+  if (mediaInp) mediaInp.value = ev.mediaUrl || '';
+  toggleEventEditTypeFields();
+
+  const modal = document.getElementById('eventEditModal');
+  if (modal) {
+    modal.classList.remove('hidden');
+    modal.classList.add('flex');
+  }
+}
+
+function closeEventEditModal() {
+  const modal = document.getElementById('eventEditModal');
+  if (!modal) return;
+  modal.classList.add('hidden');
+  modal.classList.remove('flex');
+}
+
+async function handleEventEditSubmit(e) {
+  e.preventDefault();
+  if (!canManageEvents()) { showToast('Bạn không có quyền chỉnh sửa sự kiện.', 'error'); return; }
+  const id = document.getElementById('evEditId').value;
+  const ev = (appState.events || []).find(x => x.id === id);
+  if (!ev) return;
+
+  const rawTitle = document.getElementById('evEditTitle').value.trim();
+  const type = document.getElementById('evEditType').value === 'long' ? 'long' : 'short';
+  const status = document.getElementById('evEditStatus').value || 'open';
+  const startDate = document.getElementById('evEditStartDate').value || ev.startDate || getLocalDateString();
+  const endDate = type === 'long' ? (document.getElementById('evEditEndDate').value || startDate) : startDate;
+  const location = document.getElementById('evEditLocation').value.trim();
+  const description = document.getElementById('evEditDescription').value.trim();
+  if (!rawTitle) return;
+  if (type === 'long' && endDate < startDate) {
+    showToast('Ngày kết thúc không được nhỏ hơn ngày bắt đầu.', 'error');
+    return;
+  }
+
+  const updatedEv = {
+    ...ev,
+    title: formatEventTitleWithDate(startDate, rawTitle),
+    type,
+    status,
+    startDate,
+    endDate,
+    location,
+    description
+  };
+  if (isSuperAdmin() && document.getElementById('evEditMediaUrl')) {
+    const nextMedia = document.getElementById('evEditMediaUrl').value.trim();
+    if (nextMedia && !/^https?:\/\//i.test(nextMedia)) {
+      showToast('Link Kho phương tiện phải bắt đầu bằng http:// hoặc https://', 'error');
+      return;
+    }
+    updatedEv.mediaUrl = nextMedia;
+  }
+
+  const res = await applyServerOperation('SAVE_EVENT', { event: updatedEv });
+  if (res && res.ok) {
+    const list = (appState.events || []).filter(x => x.id !== id && !x.deletedAt);
+    list.push(updatedEv);
+    appState.events = sortEventsList(list);
+    saveState(true, false);
+    closeEventEditModal();
+    renderEventsTab();
+    openEventDrawer(id);
+    showToast('Đã cập nhật thông tin sự kiện!', 'success');
+  }
+}
+
 function openEventDrawer(eventId) {
   const ev = (appState.events || []).find(x => x.id === eventId);
   if (!ev) return;
@@ -8021,6 +8116,7 @@ function openEventDrawer(eventId) {
 
   // Khu vực quản lý BCN/Admin
   const canMgr = canManageEvents();
+  toggleEl('btnEditEvent', canMgr);
   const isAdmin = isSuperAdmin();
   toggleEl('eventDangerSection', isAdmin);
   toggleEl('eventManageSection', canMgr);
@@ -8437,6 +8533,9 @@ function setupDelegatedAppEvents() {
         break;
       case 'event-purge':
         confirmPurgeEventFromDrawer();
+        break;
+      case 'event-edit-open':
+        openEventEditModal();
         break;
       case 'event-save-media':
         if (isSuperAdmin() && activeEventId) {
