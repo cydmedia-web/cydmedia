@@ -639,13 +639,26 @@ async function performGlobalUndo() {
     const deletedEvent = { ...lastOp.event, deletedAt: new Date().toISOString() };
     const res = await applyServerOperation('SAVE_EVENT', { event: deletedEvent });
     if (res && res.ok) {
-      appState.events = (appState.events || []).filter(x => x.id !== lastOp.event.id);
+      appState.events = (appState.events || []).filter(x => x.id !== lastOp.event.id && !x.deletedAt);
+      saveState(true, false);
       if (activeEventId === lastOp.event.id) {
         activeEventId = '';
         closeEventDrawer();
       }
       mySessionOpRedoStack.push({ type: 'CREATE_EVENT', event: lastOp.event });
       showToast('↶ Đã hoàn tác tạo sự kiện!', 'info');
+    }
+  } else if (lastOp.type === 'PURGE_EVENT' && lastOp.event) {
+    const restoredEvent = { ...lastOp.event };
+    delete restoredEvent.deletedAt;
+    const res = await applyServerOperation('SAVE_EVENT', { event: restoredEvent });
+    if (res && res.ok) {
+      const list = (appState.events || []).filter(x => x.id !== restoredEvent.id);
+      list.unshift(restoredEvent);
+      appState.events = list;
+      saveState(true, false);
+      mySessionOpRedoStack.push({ type: 'PURGE_EVENT', event: lastOp.event });
+      showToast('↶ Đã khôi phục sự kiện vừa xóa!', 'info');
     }
   }
   updateGlobalUndoRedoUI();
@@ -708,8 +721,25 @@ async function performGlobalRedo() {
     delete restoredEvent.deletedAt;
     const res = await applyServerOperation('SAVE_EVENT', { event: restoredEvent });
     if (res && res.ok) {
+      const list = (appState.events || []).filter(x => x.id !== restoredEvent.id && !x.deletedAt);
+      list.unshift(restoredEvent);
+      appState.events = list;
+      saveState(true, false);
       mySessionOpUndoStack.push({ type: 'CREATE_EVENT', event: restoredEvent });
       showToast('↷ Đã khôi phục sự kiện vừa hoàn tác!', 'info');
+    }
+  } else if (op.type === 'PURGE_EVENT' && op.event) {
+    const deletedEvent = { ...op.event, deletedAt: new Date().toISOString() };
+    const res = await applyServerOperation('SAVE_EVENT', { event: deletedEvent });
+    if (res && res.ok) {
+      appState.events = (appState.events || []).filter(x => x.id !== op.event.id && !x.deletedAt);
+      if (activeEventId === op.event.id) {
+        activeEventId = '';
+        closeEventDrawer();
+      }
+      saveState(true, false);
+      mySessionOpUndoStack.push({ type: 'PURGE_EVENT', event: op.event });
+      showToast('↷ Đã làm lại thao tác xóa sự kiện!', 'info');
     }
   }
   updateGlobalUndoRedoUI();
@@ -8052,14 +8082,19 @@ function confirmPurgeEventFromDrawer() {
     'Xóa vĩnh viễn sự kiện?',
     `Xóa "${ev.title}" (${cnt} người đăng ký). Thao tác này không thể hoàn tác.`,
     async () => {
-      const deletedEvent = { ...ev, deletedAt: new Date().toISOString() };
+      const eventSnapshot = JSON.parse(JSON.stringify(ev));
+      const deletedEvent = { ...eventSnapshot, deletedAt: new Date().toISOString() };
       const res = await applyServerOperation('SAVE_EVENT', { event: deletedEvent });
       if (res && res.ok) {
-        appState.events = (appState.events || []).filter(x => x.id !== ev.id);
+        appState.events = (appState.events || []).filter(x => x.id !== ev.id && !x.deletedAt);
+        saveState(true, false);
+        pushUndoOp({ type: 'PURGE_EVENT', event: eventSnapshot });
+        if (mySessionOpUndoStack.length > 20) mySessionOpUndoStack.shift();
+        updateGlobalUndoRedoUI();
         activeEventId = '';
         closeEventDrawer();
         renderEventsTab();
-        showToast('Đã xóa vĩnh viễn sự kiện!', 'success');
+        showToast('Đã xóa vĩnh viễn sự kiện!', 'success', { showUndo: true });
       }
     }
   );
